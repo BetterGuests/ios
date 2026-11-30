@@ -30,6 +30,28 @@ struct MemberAPI: Sendable {
         )
     }
 
+    func deleteMessage(conversationID: String, messageID: String) async throws {
+        guard session.user != nil else { throw APIError.signedOut }
+        if isSample { return }
+        try await client.delete(
+            "api/v1/conversations/\(conversationID)/messages/\(messageID)",
+            token: await session.token()
+        )
+    }
+
+    func deleteConversation(id: String) async throws {
+        guard session.user != nil else { throw APIError.signedOut }
+        if isSample { return }
+        try await client.delete("api/v1/conversations/\(id)", token: await session.token())
+    }
+
+    private var isSample: Bool {
+        #if DEBUG
+        if session is SampleSession { return true }
+        #endif
+        return client.usesFixtures
+    }
+
     func hostListings() async throws -> [HostListing] {
         try await get("api/v1/hosting/listings", fixture: "fixture-host-listings", as: HostListingList.self).listings
     }

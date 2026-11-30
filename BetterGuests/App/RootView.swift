@@ -3,7 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @State private var selection = LaunchOptions.string("tab").flatMap(AppTab.init(rawValue:)) ?? .explore
-    @State private var path: [Route] = []
+    @State private var paths: [AppTab: [Route]] = [:]
     @State private var explore = ExploreModel(client: .configured)
     @State private var session = SessionStore(client: .configured)
     @State private var stub: String?
@@ -20,12 +20,12 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var session = session
-        NavigationStack(path: $path) {
-            withBottomBar(
-                tabContent.frame(maxWidth: .infinity, maxHeight: .infinity)
-            )
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Route.self) { destination($0) }
+        TabView(selection: tabSelection) {
+            ForEach(AppTab.visible(hosting: isHosting)) { tab in
+                stack(for: tab)
+                    .tabItem { Label(tab.label, systemImage: tab.symbol) }
+                    .tag(tab)
+            }
         }
         .tint(BGColor.ink)
         .environment(session)
@@ -50,43 +50,50 @@ struct RootView: View {
         .task(id: session.user) { await hosting.load(api: api, signedIn: session.user != nil) }
         .onChange(of: session.user) {
             if session.user == nil {
-                path = []
+                paths = [:]
                 if selection == .hosting { selection = .profile }
             }
         }
     }
 
-    private func withBottomBar<Content: View>(_ content: Content) -> some View {
-        content
-            .background(BGColor.ground)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                BottomBar(
-                    tabs: AppTab.visible(hosting: isHosting),
-                    selection: Binding(
-                        get: { selection },
-                        set: {
-                            selection = $0
-                            path = []
-                        }
-                    )
-                )
+    private var tabSelection: Binding<AppTab> {
+        Binding(
+            get: { selection },
+            set: { tab in
+                if tab == selection { paths[tab] = [] }
+                selection = tab
             }
+        )
+    }
+
+    private func stack(for tab: AppTab) -> some View {
+        NavigationStack(path: Binding(get: { paths[tab] ?? [] }, set: { paths[tab] = $0 })) {
+            tabContent(tab)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(BGColor.ground)
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Route.self) { destination($0) }
+        }
+    }
+
+    private func push(_ route: Route) {
+        paths[selection, default: []].append(route)
     }
 
     @ViewBuilder
-    private var tabContent: some View {
-        switch selection {
+    private func tabContent(_ tab: AppTab) -> some View {
+        switch tab {
         case .explore:
-            ExploreView(model: explore) { path.append(.listing($0)) }
+            ExploreView(model: explore) { push(.listing($0)) }
         case .trips:
             if session.user != nil {
-                TripsView(api: api, cover: cover, open: { path.append(.trip($0)) }, explore: { selection = .explore })
+                TripsView(api: api, cover: cover, open: { push(.trip($0)) }, explore: { selection = .explore })
             } else {
                 SignInGate(image: "leather-suitcase.png", title: "Sign in to view your trips", message: "Your dates, door codes and hosts live here.")
             }
         case .messages:
             if session.user != nil {
-                MessagesView(api: api, cover: cover, open: { path.append(.thread($0)) }, explore: { selection = .explore })
+                MessagesView(api: api, cover: cover, open: { push(.thread($0)) }, explore: { selection = .explore })
             } else {
                 SignInGate(image: "guests.png", title: "Sign in to see your messages", message: "Conversations with your hosts and guests live here.")
             }
@@ -95,7 +102,7 @@ struct RootView: View {
                 HostingView(
                     model: hosting,
                     cover: cover,
-                    openReservation: { path.append(.reservation($0)) },
+                    openReservation: { push(.reservation($0)) },
                     openListing: openOwnListing,
                     reload: { Task { await hosting.load(api: api, signedIn: true) } }
                 )
@@ -108,7 +115,7 @@ struct RootView: View {
                     user: user,
                     api: api,
                     listing: { explore.listing(id: $0) },
-                    openListing: { path.append(.listing($0)) },
+                    openListing: { push(.listing($0)) },
                     signOut: { session.signOut() }
                 )
             } else {
@@ -122,42 +129,45 @@ struct RootView: View {
         switch route {
         case .listing(let listing):
             ListingView(listing: listing, client: .configured, dates: explore.dates, guests: explore.party)
+                .toolbar(.hidden, for: .tabBar)
         case .trip(let booking):
-            withBottomBar(
-                TripDetailView(
-                    booking: booking,
-                    api: api,
-                    listing: explore.listing(id: booking.listingId),
-                    showListing: { path.append(.listing($0)) },
-                    message: { Task { await openThread(listingID: booking.listingId) } }
-                )
+            TripDetailView(
+                booking: booking,
+                api: api,
+                listing: explore.listing(id: booking.listingId),
+                showListing: { push(.listing($0)) },
+                message: { Task { await openThread(listingID: booking.listingId) } }
             )
+            .background(BGColor.ground)
         case .reservation(let booking):
-            withBottomBar(
-                ReservationView(
-                    booking: booking,
-                    api: api,
-                    message: { Task { await openThread(listingID: booking.listingId) } }
-                )
+            ReservationView(
+                booking: booking,
+                api: api,
+                message: { Task { await openThread(listingID: booking.listingId) } }
             )
+            .background(BGColor.ground)
         case .hostListings:
-            withBottomBar(
-                HostListingsView(model: hosting, cover: cover, open: openOwnListing)
-            )
+            HostListingsView(model: hosting, cover: cover, open: openOwnListing)
+                .background(BGColor.ground)
         case .thread(let conversation):
-            ThreadView(conversation: conversation, api: api) { bookingID in
-                Task { await openTrip(id: bookingID) }
-            }
+            ThreadView(
+                conversation: conversation,
+                api: api,
+                cover: cover(conversation.listingId),
+                openStay: { Task { await openStay(of: conversation) } },
+                viewStay: { bookingID in Task { await openTrip(id: bookingID) } }
+            )
+            .toolbar(.hidden, for: .tabBar)
         }
     }
 
     private func openOwnListing(_ id: String?) {
         guard let id else {
-            path.append(.hostListings)
+            push(.hostListings)
             return
         }
         if let match = explore.listing(id: id) {
-            path.append(.listing(match))
+            push(.listing(match))
         } else {
             stub = "Editing a listing is not in the app yet."
         }
@@ -169,31 +179,45 @@ struct RootView: View {
 
     private func openThread(listingID: String) async {
         if let match = try? await api.conversations().first(where: { $0.listingId == listingID }) {
-            path.append(.thread(match))
+            push(.thread(match))
         } else {
             stub = "Starting a conversation is not connected yet."
         }
     }
 
+    private func openStay(of conversation: Conversation) async {
+        if conversation.role == "host", let bookingID = conversation.stay?.bookingId {
+            if let match = try? await api.hostBookings().first(where: { $0.id == bookingID }) {
+                push(.reservation(match))
+            } else {
+                stub = "This reservation could not be opened."
+            }
+        } else if let match = explore.listing(id: conversation.listingId) {
+            push(.listing(match))
+        } else {
+            stub = "This stay is no longer listed."
+        }
+    }
+
     private func openTrip(id: String) async {
         if let match = try? await api.bookings().first(where: { $0.id == id }) {
-            path.append(.trip(match))
+            push(.trip(match))
         }
     }
 
     private func openLaunchRoute() async {
         if let id = LaunchOptions.string("listing"), let match = explore.listing(id: id) {
-            path = [.listing(match)]
+            paths[selection] = [.listing(match)]
         }
         if let id = LaunchOptions.string("trip") { await openTrip(id: id) }
         if let id = LaunchOptions.string("reservation"),
            let match = try? await api.hostBookings().first(where: { $0.id == id }) {
-            path = [.reservation(match)]
+            paths[selection] = [.reservation(match)]
         }
-        if LaunchOptions.flag("hostlistings") { path = [.hostListings] }
+        if LaunchOptions.flag("hostlistings") { paths[selection] = [.hostListings] }
         if let id = LaunchOptions.string("thread"),
            let match = try? await api.conversations().first(where: { $0.id == id }) {
-            path = [.thread(match)]
+            paths[selection] = [.thread(match)]
         }
     }
 }

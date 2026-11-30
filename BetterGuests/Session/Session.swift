@@ -3,11 +3,64 @@ import Foundation
 import Observation
 
 struct SessionUser: Equatable, Sendable {
-    let name: String
+    var firstName: String
+    var lastName: String
     let avatarURL: URL?
-    let bio: String
-    let work: String
-    let lives: String
+    var bio: String
+    var work: String
+    var lives: String
+
+    var name: String {
+        let full = [firstName, lastName].filter { !$0.isEmpty }.joined(separator: " ")
+        return full.isEmpty ? "Guest" : full
+    }
+
+    var shortName: String { firstName.isEmpty ? name : firstName }
+}
+
+struct ProfileEdit: Equatable, Sendable {
+    static let bioLimit = 240
+    static let detailLimit = 80
+
+    var firstName: String
+    var lastName: String
+    var bio: String
+    var work: String
+    var lives: String
+
+    init(_ user: SessionUser) {
+        firstName = user.firstName
+        lastName = user.lastName
+        bio = user.bio
+        work = user.work
+        lives = user.lives
+    }
+
+    var cleaned: ProfileEdit {
+        var copy = self
+        copy.firstName = Self.clean(firstName)
+        copy.lastName = Self.clean(lastName)
+        copy.bio = String(Self.clean(bio).prefix(Self.bioLimit))
+        copy.work = String(Self.clean(work).prefix(Self.detailLimit))
+        copy.lives = String(Self.clean(lives).prefix(Self.detailLimit))
+        return copy
+    }
+
+    var hasBothNames: Bool { !cleaned.firstName.isEmpty && !cleaned.lastName.isEmpty }
+
+    func applied(to user: SessionUser) -> SessionUser {
+        var copy = user
+        copy.firstName = firstName
+        copy.lastName = lastName
+        copy.bio = bio
+        copy.work = work
+        copy.lives = lives
+        return copy
+    }
+
+    private static func clean(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 protocol SessionProvider: Sendable {
@@ -22,15 +75,14 @@ struct SignedOutSession: SessionProvider {
 
 #if DEBUG
 struct SampleSession: SessionProvider {
-    var user: SessionUser? {
-        SessionUser(
-            name: "Maya Okafor",
-            avatarURL: nil,
-            bio: "I travel light and leave places tidy.",
-            work: "Product designer",
-            lives: "Knoxville, Tennessee"
-        )
-    }
+    var user: SessionUser? = SessionUser(
+        firstName: "Maya",
+        lastName: "Okafor",
+        avatarURL: nil,
+        bio: "I travel light and leave places tidy.",
+        work: "Product designer",
+        lives: "Knoxville, Tennessee"
+    )
 
     func token() async -> String? { nil }
 }
@@ -71,6 +123,18 @@ final class SessionStore {
         guard ClerkSetup.isEnabled, let account = Clerk.shared.user,
               let remembered = RememberedUser(account) else { return }
         RememberedUser.write(remembered)
+    }
+
+    func saveProfile(_ edit: ProfileEdit) async throws {
+        let cleaned = edit.cleaned
+        #if DEBUG
+        if let current = sample?.user {
+            sample = SampleSession(user: cleaned.applied(to: current))
+            return
+        }
+        #endif
+        guard ClerkSetup.isEnabled, let account = Clerk.shared.user else { throw APIError.signedOut }
+        try await ClerkSession.save(cleaned, to: account)
     }
 
     func signOut() {

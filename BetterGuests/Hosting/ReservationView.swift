@@ -60,7 +60,7 @@ struct ReservationView: View {
                 if booking.guestVerified == true {
                     Label("Verified guest", systemImage: "checkmark.seal")
                         .font(BGFont.sans(13, weight: .medium))
-                        .foregroundStyle(BGColor.verifiedInk)
+                        .foregroundStyle(BGColor.bubbleSent)
                 }
                 if !isRequest {
                     Text(booking.status.tripLabel).font(BGFont.sans(13)).foregroundStyle(BGColor.ink2)
@@ -109,7 +109,7 @@ struct ReservationView: View {
                 line("Cleaning fee, refunded for chore photos you do not reject", Money.format(cents: cleaning))
             }
             BGDivider()
-            line("Total", Money.format(cents: booking.totalCents), weight: .semibold)
+            line(totalLabel, Money.format(cents: booking.totalCents), weight: .semibold)
         }
         .foregroundStyle(BGColor.ink)
         .padding(BGSpace.control)
@@ -123,6 +123,20 @@ struct ReservationView: View {
             Text(value).monospacedDigit().fixedSize()
         }
         .font(BGFont.sans(14, weight: weight))
+    }
+
+    private var totalLabel: String {
+        switch booking.paymentStatus {
+        case "succeeded": return "Total paid"
+        case "authorized": return "Total on hold"
+        default: return "Total"
+        }
+    }
+
+    private var answerNote: String {
+        booking.paymentStatus == "authorized"
+            ? "Answer within 12 hours, or by check-in if that is sooner. They are charged only if you approve."
+            : "We are still confirming the hold on their card."
     }
 
     private var written: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -150,15 +164,19 @@ struct ReservationView: View {
                 .foregroundStyle(BGColor.ink)
                 HStack(spacing: 10) {
                     BGButton("Back", variant: .ghost, fullWidth: true) { denying = false }
-                    BGButton("Send denial", variant: .deny, fullWidth: true) {
+                    BGButton("Deny request", variant: .deny, fullWidth: true) {
                         stub = "Denying is not connected yet. Nothing was sent to \(booking.guest)."
                     }
                     .disabled(written.isEmpty)
                 }
             } else {
+                Text(answerNote)
+                    .font(BGFont.sans(14))
+                    .foregroundStyle(BGColor.ink2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 10) {
                     BGButton("Deny", variant: .deny, fullWidth: true) { denying = true }
-                    BGButton("Approve", fullWidth: true) {
+                    BGButton("Approve", variant: .approve, fullWidth: true) {
                         stub = "Approving is not connected yet. The request is unchanged."
                     }
                 }
@@ -173,7 +191,7 @@ struct ReservationView: View {
         case .loading:
             BGSkeleton(height: 220, radius: 22)
         case .failed:
-            StateMessage(title: "Task photos did not load", message: "Check your connection and try again.", actionLabel: "Try again") {
+            StateMessage(title: "Chore photos did not load", message: "Check your connection and try again.", actionLabel: "Try again") {
                 Task { await load() }
             }
         case .ready(let trip?) where !trip.bundles.isEmpty:
@@ -185,7 +203,7 @@ struct ReservationView: View {
 
     private func photoReview(_ trip: HostCashback) -> some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
-            Text("Task photos")
+            Text("Chore photos")
                 .font(BGFont.sans(19, weight: .medium))
                 .accessibilityAddTraits(.isHeader)
             Text(lede(trip))
@@ -212,12 +230,12 @@ struct ReservationView: View {
         if !trip.isReviewOpen { return "Review closed on \(deadline)." }
         if trip.waiting.isEmpty {
             let hasReviewed = trip.bundles.flatMap(\.tasks).contains { $0.status != "todo" }
-            return hasReviewed ? "Photos already reviewed." : "No photos sent yet."
+            return hasReviewed ? "All photos reviewed." : "No photos sent yet."
         }
         let outcome = (trip.cleaningFeeCents ?? 0) > 0
             ? "share of the cleaning fee goes back to your guest."
             : "cash back comes out of your payout."
-        return "Reject anything not done by \(deadline). After that, every photo you have not rejected counts and its \(outcome)"
+        return "Reject anything not done by \(deadline). After that, photos you have not rejected count and their \(outcome)"
     }
 
     private func taskCard(_ task: HostCashback.Task, bundle: String) -> some View {
@@ -241,12 +259,12 @@ struct ReservationView: View {
                     .font(BGFont.sans(13))
                     .foregroundStyle(BGColor.ink2)
                 if task.submissionId == nil {
-                    Text("We cannot review this photo here yet. The server did not send its id.")
+                    Text("We cannot review this photo yet. Pull down to refresh and try again.")
                         .font(BGFont.sans(13))
                         .foregroundStyle(BGColor.error)
                 } else if rejecting == task.key {
                     BGTextField(
-                        "Why are you rejecting it?",
+                        "Why are you rejecting this photo?",
                         text: $note,
                         error: noteError ? "Tell your guest why." : nil
                     )

@@ -27,18 +27,24 @@ struct ClerkSession: SessionProvider {
     func token() async -> String? {
         try? await Clerk.shared.auth.getToken()
     }
+
+    @MainActor
+    static func save(_ edit: ProfileEdit, to account: User) async throws {
+        let updated = try await account.update(.init(firstName: edit.firstName, lastName: edit.lastName))
+        var metadata: [String: JSON] = [:]
+        if case .object(let existing)? = updated.unsafeMetadata { metadata = existing }
+        metadata["profile"] = .object([
+            "bio": .string(edit.bio),
+            "work": .string(edit.work),
+            "lives": .string(edit.lives),
+        ])
+        try await updated.updateMetadata(unsafeMetadata: .object(metadata))
+    }
 }
 
 extension SessionUser {
-    private static let bioLimit = 240
-    private static let detailLimit = 80
-
     @MainActor
     init(_ account: User) {
-        let fullName = [account.firstName, account.lastName]
-            .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
         let profile = account.unsafeMetadata?["profile"]
 
         func detail(_ key: String, limit: Int) -> String {
@@ -46,11 +52,12 @@ extension SessionUser {
         }
 
         self.init(
-            name: fullName.isEmpty ? "Guest" : fullName,
+            firstName: (account.firstName ?? "").trimmingCharacters(in: .whitespaces),
+            lastName: (account.lastName ?? "").trimmingCharacters(in: .whitespaces),
             avatarURL: account.hasImage ? URL(string: account.imageUrl) : nil,
-            bio: detail("bio", limit: Self.bioLimit),
-            work: detail("work", limit: Self.detailLimit),
-            lives: detail("lives", limit: Self.detailLimit)
+            bio: detail("bio", limit: ProfileEdit.bioLimit),
+            work: detail("work", limit: ProfileEdit.detailLimit),
+            lives: detail("lives", limit: ProfileEdit.detailLimit)
         )
     }
 }

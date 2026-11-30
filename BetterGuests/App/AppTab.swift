@@ -1,5 +1,5 @@
 enum AppTab: String, Identifiable {
-    case explore, trips, messages, hosting, profile
+    case explore, hosting, trips, messages, profile
 
     var id: String { rawValue }
 
@@ -16,6 +16,6 @@ enum AppTab: String, Identifiable {
     }
 
     static func visible(hosting: Bool) -> [AppTab] {
-        [.explore, .trips, .messages] + (hosting ? [.hosting] : []) + [.profile]
+        [.explore] + (hosting ? [.hosting] : []) + [.trips, .messages, .profile]
     }
 }

@@ -9,6 +9,10 @@ struct MessagesView: View {
 
     @State private var conversations = Loadable<[Conversation]>.loading
     @State private var showsHidden = LaunchOptions.flag("hidden")
+    @State private var doomed: Conversation?
+    @State private var isDeleting = false
+    @State private var deleteError: String?
+    @State private var stub: String?
 
     var body: some View {
         ScrollView {
@@ -21,6 +25,18 @@ struct MessagesView: View {
         .solidStatusBar()
         .refreshable { await load() }
         .task { await load() }
+        .stubNotice($stub)
+        .fullScreenCover(item: $doomed) { conversation in
+            ConfirmDelete(
+                title: "Delete this conversation?",
+                message: "It will be removed from your messages. \(conversation.counterpartyName) keeps their copy. If either of you writes again, it comes back with only the new messages.",
+                isBusy: isDeleting,
+                error: deleteError,
+                onCancel: { if !isDeleting { dismissConfirm() } },
+                onConfirm: { Task { await delete(conversation) } }
+            )
+            .presentationBackground(.clear)
+        }
     }
 
     @ViewBuilder
@@ -120,6 +136,63 @@ struct MessagesView: View {
         }
         .buttonStyle(BGPressStyle())
         .accessibilityElement(children: .combine)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contextMenu { actions(for: conversation) }
+        .transition(.opacity)
+    }
+
+    @ViewBuilder
+    private func actions(for conversation: Conversation) -> some View {
+        Button(conversation.pinned ? "Unpin" : "Pin to top", systemImage: "pin") {
+            stub = "Pinning is not connected yet."
+        }
+        Button(role: .destructive) {
+            deleteError = nil
+            withoutAnimation { doomed = conversation }
+        } label: {
+            Label {
+                Text("Delete")
+            } icon: {
+                if conversation.canDelete == true {
+                    Image.destructiveTrash
+                } else {
+                    Image(systemName: "trash")
+                }
+            }
+            if conversation.canDelete != true { Text("After the stay is over") }
+        }
+        .disabled(conversation.canDelete != true)
+    }
+
+    private func delete(_ conversation: Conversation) async {
+        isDeleting = true
+        deleteError = nil
+        defer { isDeleting = false }
+        do {
+            try await api.deleteConversation(id: conversation.id)
+        } catch APIError.conflict(let reason) {
+            deleteError = reason
+            return
+        } catch {
+            deleteError = "That conversation was not deleted. Try again."
+            return
+        }
+        dismissConfirm()
+        if case .ready(let all) = conversations {
+            withAnimation(.timingCurve(0.37, 0, 0.23, 1, duration: 0.22)) {
+                conversations = .ready(all.filter { $0.id != conversation.id })
+            }
+        }
+    }
+
+    private func dismissConfirm() {
+        withoutAnimation { doomed = nil }
+    }
+
+    private func withoutAnimation(_ change: () -> Void) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, change)
     }
 
     private func preview(_ conversation: Conversation) -> String {
@@ -130,10 +203,10 @@ struct MessagesView: View {
     private func badge(_ count: Int) -> some View {
         Text("\(count)")
             .font(BGFont.sans(12, weight: .semibold))
-            .foregroundStyle(BGColor.onAccent)
+            .foregroundStyle(BGColor.bubbleSentInk)
             .padding(.horizontal, 6)
             .frame(minWidth: 22, minHeight: 22)
-            .background(BGColor.accent, in: Capsule())
+            .background(BGColor.bubbleSent, in: Capsule())
             .accessibilityLabel(Text("\(count) unread"))
     }
 

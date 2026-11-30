@@ -25,6 +25,7 @@ struct Conversation: Decodable, Identifiable, Hashable {
     let pinned: Bool
     let stayEnded: Bool
     let stay: Stay?
+    let canDelete: Bool?
 
     var avatarURL: URL? { counterpartyAvatarUrl.flatMap { URL(string: $0) } }
 
@@ -46,13 +47,15 @@ struct Conversation: Decodable, Identifiable, Hashable {
 }
 
 struct MessagePage: Decodable {
-    let messages: [ChatMessage]
+    var messages: [ChatMessage]
     let hasMore: Bool
 }
 
 struct ChatMessage: Decodable, Identifiable {
     struct Reply: Decodable {
-        let body: String
+        let id: String?
+        let senderRole: String?
+        var body: String
     }
 
     struct Reaction: Decodable {
@@ -61,14 +64,27 @@ struct ChatMessage: Decodable, Identifiable {
 
     let id: String
     let senderRole: String
-    let body: String
+    var body: String
     let createdAt: String
     let bookingId: String?
-    let replyTo: Reply?
-    let reactions: [Reaction]?
+    var replyTo: Reply?
+    var reactions: [Reaction]?
     let automatic: Bool?
     let `private`: Bool?
-    let details: String?
+    var details: String?
+    var removed: Bool?
+
+    var isRemoved: Bool { removed == true }
+
+    var asRemovalNote: ChatMessage {
+        var note = self
+        note.body = ""
+        note.details = nil
+        note.reactions = []
+        note.replyTo = nil
+        note.removed = true
+        return note
+    }
 
     var isSystem: Bool { senderRole == "system" }
 

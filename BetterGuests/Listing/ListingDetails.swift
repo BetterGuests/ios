@@ -98,7 +98,7 @@ struct ListingDetails: View {
             if let top = listing.topPercent, top > 0 {
                 highlight("trophy", "Top \(top)% of stays", "Ranked by guest ratings on Better Guests.")
             }
-            highlight("checkmark.seal.fill", "Verified host", "Identity checked by Better Guests.", tint: BGColor.verifiedInk)
+            highlight("checkmark.seal.fill", "Verified host", "Identity checked by Better Guests.", tint: BGColor.bubbleSent)
             ForEach(AmenityStyle.highlights(listing.amenityLabels), id: \.self) { label in
                 highlight(AmenityStyle.symbol(label), label, "Listed by your host.")
             }

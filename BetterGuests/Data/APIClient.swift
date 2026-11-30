@@ -5,6 +5,7 @@ enum APIError: Error, Equatable {
     case notFound
     case signedOut
     case badStatus(Int)
+    case conflict(String)
 }
 
 struct APIClient: Sendable {
@@ -53,6 +54,19 @@ struct APIClient: Sendable {
 
     func bookedDates(listingID: String) async throws -> [BookedRange] {
         try await get("api/v1/listings/\(listingID)/booked-dates", fixture: "fixture-booked", as: BookedDates.self).booked
+    }
+
+    func delete(_ path: String, token: String?) async throws {
+        guard case .remote(let base) = source else { throw APIError.notConfigured }
+        var request = URLRequest(url: base.appending(path: path))
+        request.httpMethod = "DELETE"
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (body, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 409, let reason = try? JSONDecoder().decode([String: String].self, from: body)["error"] {
+            throw APIError.conflict(reason)
+        }
+        guard (200..<300).contains(status) else { throw APIError.badStatus(status) }
     }
 
     func get<Response: Decodable>(

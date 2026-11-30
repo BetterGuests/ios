@@ -24,11 +24,6 @@ struct HostingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BGSpace.card) {
-                BGSegmented(
-                    "Hosting",
-                    options: HostTab.allCases.map { BGSegmentOption($0, label: $0.label) },
-                    selection: $tab
-                )
                 switch model.state {
                 case .loading:
                     BGSkeleton(height: 320, radius: 22)
@@ -47,9 +42,23 @@ struct HostingView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { reload() }
+        .safeAreaInset(edge: .top, spacing: 0) { toggle }
         .background(BGColor.ground)
         .solidStatusBar()
         .stubNotice($stub)
+    }
+
+    private var toggle: some View {
+        BGSegmented(
+            "Hosting",
+            options: HostTab.allCases.map { BGSegmentOption($0, label: $0.label) },
+            selection: $tab,
+            fullWidth: false,
+            style: .pills
+        )
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity)
+        .background(BGColor.ground)
     }
 
     @ViewBuilder
@@ -57,7 +66,7 @@ struct HostingView: View {
         rail
         if !model.requests.isEmpty { requests }
         if model.stays.isEmpty {
-            EmptyPanel(image: "guests.png", title: "Nothing booked yet", message: "Publish a listing and its arrivals will show up here.")
+            EmptyPanel(image: "guests.png", title: "Nothing booked yet", message: "Publish a listing and bookings will show up here.")
         } else {
             week
         }
@@ -115,7 +124,7 @@ struct HostingView: View {
 
     private var requests: some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading("Waiting for your answer")
+            heading("Booking requests")
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     ForEach(model.requests) { booking in
@@ -123,10 +132,10 @@ struct HostingView: View {
                             .frame(width: 244)
                     }
                 }
-                .padding(.vertical, 8)
             }
             .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
             .scrollIndicators(.hidden)
+            .scrollClipDisabled()
             .padding(.horizontal, -Self.gutter)
         }
     }
@@ -181,7 +190,7 @@ struct HostingView: View {
                 }
             }
             if sections.isEmpty {
-                Text("Nobody arrives, leaves or stays this day.")
+                Text("No guests on this day.")
                     .font(BGFont.sans(14))
                     .foregroundStyle(BGColor.ink2)
             }

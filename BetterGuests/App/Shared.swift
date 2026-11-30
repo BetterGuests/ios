@@ -31,3 +31,10 @@ extension UIImage {
         return image
     }
 }
+
+extension Image {
+    static var destructiveTrash: Image {
+        let symbol = UIImage(systemName: "trash") ?? UIImage()
+        return Image(uiImage: symbol.withTintColor(.systemRed, renderingMode: .alwaysOriginal))
+    }
+}

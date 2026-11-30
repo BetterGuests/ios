@@ -8,35 +8,58 @@ struct ProfileView: View {
     let openListing: (Listing) -> Void
     let signOut: () -> Void
 
+    @Environment(SessionStore.self) private var session
     @State private var profile: PublicProfile?
-    @State private var tab = LaunchOptions.string("profiletab") ?? "wishlists"
+    @State private var stamps: [TravelStamp]?
+    @State private var loadFailed = false
+    @State private var isEditing = false
     @State private var stub: String?
     @State private var showsGallery = false
 
+    private static let gutter: CGFloat = 20
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: BGSpace.control) {
-                hero
-                about
-                actions
-                BGSegmented(
-                    "Profile sections",
-                    options: [
-                        BGSegmentOption("wishlists", label: "Wishlists"),
-                        BGSegmentOption("listings", label: "Listings"),
-                        BGSegmentOption("reviews", label: "Reviews"),
-                    ],
-                    selection: $tab
-                )
-                panel
-                account
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: BGSpace.card) {
+                    actions
+                    ProfileCard(
+                        user: user,
+                        isVerified: profile?.verified == true,
+                        stats: stats,
+                        changePhoto: { stub = "Changing your photo is not in the app yet." }
+                    )
+                    if loadFailed { retry }
+                    about
+                    if let stamps, !stamps.isEmpty {
+                        section("My travel stamps") {
+                            TravelStampsRow(stamps: stamps, gutter: Self.gutter)
+                        }
+                    }
+                    section("Reviews") { reviews }
+                        .id("reviews")
+                    section("Listings") { listings }
+                    account.id("account")
+                }
+                .padding(.horizontal, Self.gutter)
+                .padding(.bottom, BGSpace.card)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .task {
+                await load()
+                if let anchor = LaunchOptions.string("profileanchor") {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    proxy.scrollTo(anchor, anchor: .top)
+                }
+            }
         }
         .solidStatusBar()
         .stubNotice($stub)
-        .task { profile = try? await api.profile() }
+        .sheet(isPresented: $isEditing) {
+            EditProfileSheet(user: user) { try await session.saveProfile($0) }
+        }
+        .onAppear {
+            if LaunchOptions.flag("editprofile") { isEditing = true }
+        }
         #if DEBUG
         .fullScreenCover(isPresented: $showsGallery) {
             GalleryView { showsGallery = false }
@@ -44,119 +67,96 @@ struct ProfileView: View {
         #endif
     }
 
-    private var hero: some View {
-        VStack(spacing: 8) {
-            Button {
-                stub = "Changing your banner is not in the app yet."
-            } label: {
-                RoundedRectangle(cornerRadius: BGRadius.photo, style: .continuous)
-                    .fill(BGColor.sunken)
-                    .frame(height: 132)
-            }
-            .buttonStyle(BGPressStyle())
-            .accessibilityLabel(Text("Change your banner"))
-            .padding(.top, 8)
-            Button {
-                stub = "Changing your photo is not in the app yet."
-            } label: {
-                BGAvatar(name: user.name, url: user.avatarURL, size: .lg)
-                    .overlay { Circle().strokeBorder(BGColor.ground, lineWidth: 4).padding(-4) }
-            }
-            .buttonStyle(BGPressStyle())
-            .accessibilityLabel(Text("Change your photo"))
-            .padding(.top, -60)
-            HStack(spacing: 8) {
-                Text(user.name)
-                    .font(BGFont.serif(32))
-                    .foregroundStyle(BGColor.ink)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                if profile?.verified == true {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 22))
-                        .foregroundStyle(BGColor.verifiedInk)
-                        .accessibilityLabel(Text("ID verified"))
-                }
-            }
-            if let since = profile.map({ Dates.monthYear($0.memberSince) }), !since.isEmpty {
-                Text("Member since \(since)").font(BGFont.sans(14)).foregroundStyle(BGColor.ink2)
-            }
-        }
-    }
-
-    private var about: some View {
-        VStack(spacing: 8) {
-            if !user.bio.isEmpty {
-                Text(user.bio).font(BGFont.sans(15)).multilineTextAlignment(.center)
-            }
-            if !user.work.isEmpty { fact("briefcase", user.work) }
-            if !user.lives.isEmpty { fact("mappin.and.ellipse", "Lives in \(user.lives)") }
-        }
-        .foregroundStyle(BGColor.ink)
-    }
-
-    private func fact(_ symbol: String, _ text: String) -> some View {
-        Label(text, systemImage: symbol)
-            .font(BGFont.sans(14))
-            .foregroundStyle(BGColor.ink2)
+    private var stats: [ProfileStat] {
+        [
+            .trips(stamps),
+            .reviews(profile?.guestReviews.count),
+            .tenure(since: profile?.memberSince),
+        ]
     }
 
     private var actions: some View {
         HStack(spacing: 8) {
-            BGButton("Edit profile", variant: .secondary, size: .md) {
-                stub = "Editing your profile is not in the app yet."
-            }
+            Spacer()
             if let id = profile?.id, let url = URL(string: "https://better-guests.com/users/\(id)") {
                 ShareLink(item: url) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                        .font(BGFont.sans(15, weight: .medium))
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(BGColor.ink)
-                        .padding(.horizontal, 20)
-                        .frame(height: 48)
-                        .background(BGColor.card, in: Capsule())
-                        .overlay { Capsule().strokeBorder(BGColor.secondaryBorder, lineWidth: 1) }
+                        .frame(width: 48, height: 48)
+                        .background(BGColor.sunken, in: Circle())
                 }
+                .buttonStyle(BGPressStyle())
+                .accessibilityLabel(Text("Share profile"))
+            }
+            BGButton("Edit", variant: .deny, size: .md) { isEditing = true }
+        }
+        .padding(.top, 8)
+    }
+
+    private var retry: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            BGBanner(.error, message: "We could not load your profile.")
+            BGButton("Try again", variant: .secondary, size: .md) {
+                Task { await load() }
             }
         }
     }
 
     @ViewBuilder
-    private var panel: some View {
-        switch tab {
-        case "listings":
-            let owned = (profile?.listingIds ?? []).compactMap(listing)
-            if owned.isEmpty {
-                EmptyPanel(
-                    image: "house.webp",
-                    title: "No listings yet",
-                    message: "Places you list will show up here.",
-                    actionLabel: "List your place"
-                ) { stub = "Listing a place is not in the app yet." }
-            } else {
-                ForEach(owned) { place in
-                    BGListingCard(title: place.title, images: place.cardPhotoURLs) { openListing(place) }
+    private var about: some View {
+        let isVerified = profile?.verified == true
+        if !user.work.isEmpty || isVerified || !user.bio.isEmpty {
+            VStack(alignment: .leading, spacing: BGSpace.control) {
+                if !user.work.isEmpty { fact("briefcase", "My work: \(user.work)") }
+                if isVerified { fact("checkmark.shield", "Identity verified") }
+                if !user.bio.isEmpty {
+                    Text(user.bio)
+                        .font(BGFont.sans(16))
+                        .lineSpacing(4)
+                        .padding(.top, 4)
                 }
             }
-        case "reviews":
-            reviews
-        default:
-            EmptyPanel(
-                image: "guests.png",
-                title: "No saved stays in the app yet",
-                message: "Saving is not connected. Your wishlists are on the website."
-            )
+            .foregroundStyle(BGColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func fact(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: BGSpace.control) {
+            Image(systemName: symbol)
+                .font(.system(size: 21, weight: .light))
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            Text(text).font(BGFont.sans(16))
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: BGSpace.control) {
+            BGDivider()
+                .padding(.bottom, 8)
+            Text(title)
+                .font(BGFont.sans(20, weight: .semibold, relativeTo: .title3))
+                .tracking(-0.4)
+                .foregroundStyle(BGColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
     private var reviews: some View {
         let all = profile?.guestReviews.reviews ?? []
-        if all.isEmpty {
-            EmptyPanel(image: "guests.png", title: "No reviews yet", message: "Reviews from your hosts will show up here.")
+        if profile == nil {
+            if !loadFailed { BGSkeleton(height: 72) }
+        } else if all.isEmpty {
+            note("Reviews from your hosts will show up here.")
         } else {
-            VStack(alignment: .leading, spacing: BGSpace.control) {
+            VStack(alignment: .leading, spacing: BGSpace.card) {
                 ForEach(all) { review in
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 12) {
                             BGAvatar(name: review.authorName, size: .sm)
                             VStack(alignment: .leading, spacing: 2) {
@@ -176,8 +176,41 @@ struct ProfileView: View {
         }
     }
 
+    @ViewBuilder
+    private var listings: some View {
+        let owned = (profile?.listingIds ?? []).compactMap(listing)
+        if owned.isEmpty {
+            note("Places you list will show up here.")
+            BGButton("List your place", variant: .secondary, size: .md) {
+                stub = "Listing a place is not in the app yet."
+            }
+        } else {
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(owned) { place in
+                        BGStayTile(title: place.title, images: place.cardPhotoURLs) { openListing(place) }
+                    }
+                }
+            }
+            .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, -Self.gutter)
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(BGFont.sans(15))
+            .foregroundStyle(BGColor.ink2)
+    }
+
     private var account: some View {
         VStack(spacing: 0) {
+            BGRow("Wishlists", sub: "Saved stays are on the website for now", action: {
+                stub = "Wishlists are not in the app yet. You can find them on the website."
+            }) {
+                Image(systemName: "bookmark")
+            }
             #if DEBUG
             BGRow("Component gallery", sub: "Debug builds only", action: { showsGallery = true }) {
                 Image(systemName: "square.grid.2x2")
@@ -187,6 +220,22 @@ struct ProfileView: View {
                 Image(systemName: "rectangle.portrait.and.arrow.right")
             }
         }
-        .padding(.top, BGSpace.control)
+        .padding(.top, 8)
+    }
+
+    private func load() async {
+        loadFailed = false
+        async let loadedProfile = api.profile()
+        async let loadedBookings = api.bookings()
+        do {
+            profile = try await loadedProfile
+        } catch {
+            loadFailed = true
+        }
+        do {
+            stamps = TravelStamp.earned(from: try await loadedBookings)
+        } catch {
+            loadFailed = true
+        }
     }
 }

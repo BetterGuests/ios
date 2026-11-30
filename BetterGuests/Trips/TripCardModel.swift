@@ -97,7 +97,7 @@ private struct Next {
             return Next(
                 "Waiting for \(host)",
                 booking.paymentStatus == "authorized"
-                    ? "They have 12 hours to answer, never past check-in. Your card is on hold and is charged only if they approve."
+                    ? "They have 12 hours to answer, or until check-in if that is sooner. Your card is on hold and is charged only if they approve."
                     : "We are confirming the hold on your card. You are charged only if they approve."
             )
         case .pending:
