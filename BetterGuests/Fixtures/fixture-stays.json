@@ -1,0 +1,33 @@
+[
+ {
+  "booking_id": "b-now",
+  "listing_id": "00000000-0000-4000-8000-000000000001",
+  "listing_title": "Emerald Escape",
+  "role": "guest",
+  "phase": "checked_in",
+  "starts_on": "2026-11-29",
+  "ends_on": "2026-12-03",
+  "check_in_at": "2026-11-29T22:00:00Z",
+  "check_out_at": "2026-12-03T18:00:00Z",
+  "arrival_opens_at": "2026-11-28T22:00:00Z",
+  "check_out_opens_at": "2026-12-02T18:00:00Z",
+  "time_zone": "America/Phoenix",
+  "can_check_in": false,
+  "can_check_out": false,
+  "arrival": {
+   "entry_instructions": "The keypad is to the left of the front door.",
+   "entry_code": "0000",
+   "wifi_name": "SampleNetwork",
+   "wifi_password": "sample-only",
+   "checkout_instructions": "Start the dishwasher and leave towels in the hamper."
+  },
+  "address": {
+   "line1": "100 Sample Road",
+   "line2": "",
+   "city": "Sedona",
+   "region": "AZ",
+   "postal_code": "86336",
+   "country_code": "US"
+  }
+ }
+]

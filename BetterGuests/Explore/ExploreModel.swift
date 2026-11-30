@@ -1,0 +1,68 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class ExploreModel {
+    enum State {
+        case loading
+        case ready([Listing])
+        case failed(String)
+    }
+
+    private(set) var state: State = .loading
+    var query = LaunchOptions.string("where") ?? ""
+    var dates = DateSelection.fromLaunchOptions()
+    var flex = DateFlex.exact
+    var party = GuestCounts()
+
+    var guests: Int { party.seated }
+
+    private let client: APIClient
+
+    init(client: APIClient) {
+        self.client = client
+    }
+
+    var usesFixtures: Bool { client.usesFixtures }
+
+    var isSearching: Bool {
+        !query.trimmingCharacters(in: .whitespaces).isEmpty || guests > 0 || dates.start != nil
+    }
+
+    func load() async {
+        if case .failed = state { state = .loading }
+        do {
+            state = .ready(try await client.listings())
+        } catch APIError.notConfigured {
+            state = .failed("This build has no server address.")
+        } catch is CancellationError {
+        } catch {
+            if case .ready = state { return }
+            state = .failed("Check your connection and try again.")
+        }
+    }
+
+    func listing(id: String) -> Listing? {
+        guard case .ready(let listings) = state else { return nil }
+        return listings.first { $0.id == id }
+    }
+
+    func matches(in listings: [Listing]) -> [Listing] {
+        let wanted = query.trimmingCharacters(in: .whitespaces)
+        return listings.filter { listing in
+            let fitsPlace = wanted.isEmpty
+                || listing.place.localizedStandardContains(wanted)
+                || listing.title.localizedStandardContains(wanted)
+                || Regions.name(for: listing).localizedCaseInsensitiveCompare(wanted) == .orderedSame
+            return fitsPlace && (listing.maxGuests ?? 0) >= guests
+        }
+    }
+
+    func clearSearch() {
+        query = ""
+        dates = DateSelection()
+        flex = .exact
+        party = GuestCounts()
+    }
+}

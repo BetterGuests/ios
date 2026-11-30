@@ -1,0 +1,537 @@
+{
+ "listings": [
+  {
+   "id": "00000000-0000-4000-8000-000000000001",
+   "title": "Emerald Escape",
+   "summary": "A quiet stay with wide views.",
+   "description": "A quiet stay with wide views.\n\nThe kitchen is fully stocked and the deck faces the rocks. Sample text for development only.",
+   "host_name": "Maya",
+   "location": {
+    "city": "Sedona",
+    "region": "Arizona",
+    "country_code": "US",
+    "latitude": 34.87,
+    "longitude": -111.76
+   },
+   "type": "entire_place",
+   "property_type": "house",
+   "max_guests": 6,
+   "bedrooms": 3,
+   "beds": 3,
+   "bathrooms": 2,
+   "minimum_nights": 2,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "price": {
+    "nightly_cents": 38600,
+    "cleaning_fee_cents": 0,
+    "currency": "USD"
+   },
+   "amenities": [
+    "wifi",
+    "free_parking",
+    "pool",
+    "washer",
+    "dryer",
+    "kitchen",
+    "smoke_detector",
+    "first_aid_kit",
+    "air_conditioning",
+    "heating",
+    "tv",
+    "bbq_area"
+   ],
+   "photos": [
+    {
+     "id": "p10",
+     "url": "bundle://sample-hero.jpg",
+     "alt_text": "Emerald Escape",
+     "position": 0
+    },
+    {
+     "id": "p11",
+     "url": "bundle://sample-host.jpg",
+     "alt_text": "Emerald Escape",
+     "position": 1
+    }
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "No parties or events"
+    }
+   ],
+   "rules_set": true,
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "Run the dishwasher",
+      "Empty the fridge",
+      "Wipe the counters"
+     ]
+    },
+    {
+     "key": "lock_up",
+     "label": "Lock-up",
+     "amount_cents": 5000,
+     "chores": [
+      "Take out the trash",
+      "Lights off, thermostat 72°"
+     ]
+    }
+   ],
+   "created_at": "2025-03-04T12:00:00Z",
+   "published_at": "2025-03-05T12:00:00Z",
+   "rating": {
+    "average": 4.96,
+    "count": 28
+   },
+   "top_percent": 5
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000002",
+   "title": "Saguaro House",
+   "summary": "A quiet stay with wide views.",
+   "description": "A quiet stay with wide views.\n\nThe kitchen is fully stocked and the deck faces the rocks. Sample text for development only.",
+   "host_name": "Maya",
+   "location": {
+    "city": "Scottsdale",
+    "region": "Arizona",
+    "country_code": "US",
+    "latitude": 34.87,
+    "longitude": -111.76
+   },
+   "type": "entire_place",
+   "property_type": "house",
+   "max_guests": 4,
+   "bedrooms": 2,
+   "beds": 2,
+   "bathrooms": 2,
+   "minimum_nights": 2,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "price": {
+    "nightly_cents": 21200,
+    "cleaning_fee_cents": 6000,
+    "currency": "USD"
+   },
+   "amenities": [
+    "wifi",
+    "free_parking",
+    "pool",
+    "washer",
+    "dryer",
+    "kitchen",
+    "smoke_detector",
+    "first_aid_kit",
+    "air_conditioning",
+    "heating",
+    "tv",
+    "bbq_area"
+   ],
+   "photos": [
+    {
+     "id": "p20",
+     "url": "bundle://sample-host.jpg",
+     "alt_text": "Saguaro House",
+     "position": 0
+    },
+    {
+     "id": "p21",
+     "url": "bundle://sample-hero.jpg",
+     "alt_text": "Saguaro House",
+     "position": 1
+    }
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "No parties or events"
+    }
+   ],
+   "rules_set": true,
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "Run the dishwasher",
+      "Empty the fridge",
+      "Wipe the counters"
+     ]
+    },
+    {
+     "key": "lock_up",
+     "label": "Lock-up",
+     "amount_cents": 5000,
+     "chores": [
+      "Take out the trash",
+      "Lights off, thermostat 72°"
+     ]
+    }
+   ],
+   "created_at": "2025-03-04T12:00:00Z",
+   "published_at": "2025-03-05T12:00:00Z",
+   "rating": {
+    "average": 4.8,
+    "count": 11
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000003",
+   "title": "Red Rock Cabin",
+   "summary": "A quiet stay with wide views.",
+   "description": "A quiet stay with wide views.\n\nThe kitchen is fully stocked and the deck faces the rocks. Sample text for development only.",
+   "host_name": "Maya",
+   "location": {
+    "city": "Sedona",
+    "region": "AZ",
+    "country_code": "US",
+    "latitude": 34.87,
+    "longitude": -111.76
+   },
+   "type": "entire_place",
+   "property_type": "house",
+   "max_guests": 2,
+   "bedrooms": 1,
+   "beds": 1,
+   "bathrooms": 2,
+   "minimum_nights": 2,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "price": {
+    "nightly_cents": 16400,
+    "cleaning_fee_cents": 0,
+    "currency": "USD"
+   },
+   "amenities": [
+    "wifi",
+    "free_parking",
+    "pool",
+    "washer",
+    "dryer",
+    "kitchen",
+    "smoke_detector",
+    "first_aid_kit",
+    "air_conditioning",
+    "heating",
+    "tv",
+    "bbq_area"
+   ],
+   "photos": [
+    {
+     "id": "p30",
+     "url": "bundle://sample-hero.jpg",
+     "alt_text": "Red Rock Cabin",
+     "position": 0
+    },
+    {
+     "id": "p31",
+     "url": "bundle://sample-host.jpg",
+     "alt_text": "Red Rock Cabin",
+     "position": 1
+    }
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "No parties or events"
+    }
+   ],
+   "rules_set": true,
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "Run the dishwasher",
+      "Empty the fridge",
+      "Wipe the counters"
+     ]
+    },
+    {
+     "key": "lock_up",
+     "label": "Lock-up",
+     "amount_cents": 5000,
+     "chores": [
+      "Take out the trash",
+      "Lights off, thermostat 72°"
+     ]
+    }
+   ],
+   "created_at": "2025-03-04T12:00:00Z",
+   "published_at": "2025-03-05T12:00:00Z"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000004",
+   "title": "Creekside Casita",
+   "summary": "A quiet stay with wide views.",
+   "description": "A quiet stay with wide views.\n\nThe kitchen is fully stocked and the deck faces the rocks. Sample text for development only.",
+   "host_name": "Maya",
+   "location": {
+    "city": "Moab",
+    "region": "Utah",
+    "country_code": "US",
+    "latitude": 34.87,
+    "longitude": -111.76
+   },
+   "type": "entire_place",
+   "property_type": "house",
+   "max_guests": 4,
+   "bedrooms": 2,
+   "beds": 2,
+   "bathrooms": 2,
+   "minimum_nights": 2,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "price": {
+    "nightly_cents": 18900,
+    "cleaning_fee_cents": 0,
+    "currency": "USD"
+   },
+   "amenities": [
+    "wifi",
+    "free_parking",
+    "pool",
+    "washer",
+    "dryer",
+    "kitchen",
+    "smoke_detector",
+    "first_aid_kit",
+    "air_conditioning",
+    "heating",
+    "tv",
+    "bbq_area"
+   ],
+   "photos": [
+    {
+     "id": "p40",
+     "url": "bundle://sample-hero.jpg",
+     "alt_text": "Creekside Casita",
+     "position": 0
+    },
+    {
+     "id": "p41",
+     "url": "bundle://sample-host.jpg",
+     "alt_text": "Creekside Casita",
+     "position": 1
+    }
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "No parties or events"
+    }
+   ],
+   "rules_set": true,
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "Run the dishwasher",
+      "Empty the fridge",
+      "Wipe the counters"
+     ]
+    },
+    {
+     "key": "lock_up",
+     "label": "Lock-up",
+     "amount_cents": 5000,
+     "chores": [
+      "Take out the trash",
+      "Lights off, thermostat 72°"
+     ]
+    }
+   ],
+   "created_at": "2025-03-04T12:00:00Z",
+   "published_at": "2025-03-05T12:00:00Z",
+   "rating": {
+    "average": 5.0,
+    "count": 4
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000005",
+   "title": "Smoky Ridge Lodge",
+   "summary": "A quiet stay with wide views.",
+   "description": "A quiet stay with wide views.\n\nThe kitchen is fully stocked and the deck faces the rocks. Sample text for development only.",
+   "host_name": "Maya",
+   "location": {
+    "city": "Gatlinburg",
+    "region": "Tennessee",
+    "country_code": "US",
+    "latitude": 34.87,
+    "longitude": -111.76
+   },
+   "type": "entire_place",
+   "property_type": "house",
+   "max_guests": 8,
+   "bedrooms": 4,
+   "beds": 4,
+   "bathrooms": 2,
+   "minimum_nights": 2,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "price": {
+    "nightly_cents": 29800,
+    "cleaning_fee_cents": 0,
+    "currency": "USD"
+   },
+   "amenities": [
+    "wifi",
+    "free_parking",
+    "pool",
+    "washer",
+    "dryer",
+    "kitchen",
+    "smoke_detector",
+    "first_aid_kit",
+    "air_conditioning",
+    "heating",
+    "tv",
+    "bbq_area"
+   ],
+   "photos": [
+    {
+     "id": "p50",
+     "url": "bundle://sample-host.jpg",
+     "alt_text": "Smoky Ridge Lodge",
+     "position": 0
+    }
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "No parties or events"
+    }
+   ],
+   "rules_set": true,
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "Run the dishwasher",
+      "Empty the fridge",
+      "Wipe the counters"
+     ]
+    },
+    {
+     "key": "lock_up",
+     "label": "Lock-up",
+     "amount_cents": 5000,
+     "chores": [
+      "Take out the trash",
+      "Lights off, thermostat 72°"
+     ]
+    }
+   ],
+   "created_at": "2025-03-04T12:00:00Z",
+   "published_at": "2025-03-05T12:00:00Z",
+   "rating": {
+    "average": 4.91,
+    "count": 19
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000006",
+   "title": "Harbor Loft",
+   "summary": "A quiet stay with wide views.",
+   "description": "A quiet stay with wide views.\n\nThe kitchen is fully stocked and the deck faces the rocks. Sample text for development only.",
+   "host_name": "Maya",
+   "location": {
+    "city": "Portland",
+    "region": "Maine",
+    "country_code": "US",
+    "latitude": 34.87,
+    "longitude": -111.76
+   },
+   "type": "entire_place",
+   "property_type": "house",
+   "max_guests": 2,
+   "bedrooms": 1,
+   "beds": 1,
+   "bathrooms": 2,
+   "minimum_nights": 2,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "price": {
+    "nightly_cents": 14100,
+    "cleaning_fee_cents": 0,
+    "currency": "USD"
+   },
+   "amenities": [
+    "wifi",
+    "free_parking",
+    "pool",
+    "washer",
+    "dryer",
+    "kitchen",
+    "smoke_detector",
+    "first_aid_kit",
+    "air_conditioning",
+    "heating",
+    "tv",
+    "bbq_area"
+   ],
+   "photos": [
+    {
+     "id": "p60",
+     "url": "bundle://sample-hero.jpg",
+     "alt_text": "Harbor Loft",
+     "position": 0
+    }
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "No parties or events"
+    }
+   ],
+   "rules_set": true,
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "Run the dishwasher",
+      "Empty the fridge",
+      "Wipe the counters"
+     ]
+    },
+    {
+     "key": "lock_up",
+     "label": "Lock-up",
+     "amount_cents": 5000,
+     "chores": [
+      "Take out the trash",
+      "Lights off, thermostat 72°"
+     ]
+    }
+   ],
+   "created_at": "2025-03-04T12:00:00Z",
+   "published_at": "2025-03-05T12:00:00Z"
+  }
+ ]
+}

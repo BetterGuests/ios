@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BGAPIBaseURL</key>
+	<string>$(BG_API_BASE_URL)</string>
+	<key>BGClerkPublishableKey</key>
+	<string>$(BG_CLERK_PUBLISHABLE_KEY)</string>
+</dict>
+</plist>

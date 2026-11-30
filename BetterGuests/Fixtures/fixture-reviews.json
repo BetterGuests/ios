@@ -1,0 +1,30 @@
+{
+ "count": 2,
+ "average": 5.0,
+ "categories": {
+  "cleanliness": 5.0,
+  "communication": 4.9,
+  "check_in": 4.8,
+  "location": 4.9
+ },
+ "reviews": [
+  {
+   "id": "r1",
+   "listing_title": "Emerald Escape",
+   "author_role": "guest",
+   "author_name": "Jordan",
+   "rating": 5,
+   "comment": "Spotless and quiet. The view from the deck is the best part.",
+   "created_at": "2026-10-12T10:00:00Z"
+  },
+  {
+   "id": "r2",
+   "listing_title": "Emerald Escape",
+   "author_role": "guest",
+   "author_name": "Priya",
+   "rating": 5,
+   "comment": "Easy check-in and a host who answered fast.",
+   "created_at": "2026-09-03T10:00:00Z"
+  }
+ ]
+}
