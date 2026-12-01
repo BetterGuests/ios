@@ -12,6 +12,7 @@ struct RootView: View {
     @State private var hosting = HostingModel()
     @State private var profilePhoto: UIImage?
     @State private var realtime = RealtimeClient()
+    @State private var notifications = NotificationsModel()
     @State private var cashBackWin: CashBackWin?
     @State private var shownWins: Set<String> = []
     @Environment(\.colorScheme) private var colorScheme
@@ -34,6 +35,7 @@ struct RootView: View {
                         tabIcon(tab)
                             .accessibilityLabel(tab.label)
                     }
+                    .badge(badge(for: tab))
                     .tag(tab)
             }
         }
@@ -54,6 +56,20 @@ struct RootView: View {
         .task(id: session.user) { await watchForCashBack() }
         .environment(session)
         .environment(realtime)
+        .environment(notifications)
+        .overlay(alignment: .top) {
+            if let banner = notifications.banner {
+                NotificationBanner(
+                    notification: banner,
+                    open: { openNotification(banner) },
+                    dismiss: { notifications.dismissBanner() }
+                )
+                .padding(.top, 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(BGMotion.hover, value: notifications.banner)
+        .task(id: session.user) { await watchNotifications() }
         .onChange(of: scenePhase) {
             switch scenePhase {
             case .background: realtime.suspend()
@@ -82,6 +98,7 @@ struct RootView: View {
                 cashBackWin = nil
                 shownWins = []
                 realtime.reset()
+                notifications.reset()
                 MessageDrafts.clear()
                 paths = [:]
                 reservation = nil
@@ -181,6 +198,7 @@ struct RootView: View {
                     api: api,
                     listing: { explore.listing(id: $0) },
                     openListing: { push(.listing($0)) },
+                    openNotifications: { push(.notifications) },
                     signOut: { session.signOut() }
                 )
             } else {
@@ -234,6 +252,8 @@ struct RootView: View {
                 onAnswered: answered
             )
             .background(BGColor.ground)
+        case .notifications:
+            NotificationsView(api: api, open: openNotification)
         case .map(let place):
             MapSearchView(client: .configured, seed: explore, place: place) { push(.listing($0)) }
         case .hostListings:
@@ -306,6 +326,40 @@ struct RootView: View {
         await checkForCashBack()
         for await event in events where event == .ready || event == .other("notification") {
             await checkForCashBack()
+        }
+    }
+
+    private func badge(for tab: AppTab) -> Int {
+        guard session.user != nil else { return 0 }
+        switch tab {
+        case .trips: return notifications.unread(role: "guest")
+        case .hosting: return notifications.unread(role: "host")
+        case .messages: return notifications.unreadMessages
+        case .profile: return isHosting ? 0 : notifications.unread(role: "host")
+        case .explore: return 0
+        }
+    }
+
+    private func watchNotifications() async {
+        guard session.user != nil else { return }
+        let api = api
+        let events = realtime.events(api)
+        await notifications.refresh(api: api)
+        for await event in events where event.changesInbox || event == .other("notification") {
+            await notifications.refresh(api: api)
+        }
+    }
+
+    private func openNotification(_ item: TripNotification) {
+        let api = api
+        Task { await notifications.markRead(item, api: api) }
+        notifications.dismissBanner()
+        Task {
+            if item.role == "host" {
+                await openReservation(id: item.bookingId)
+            } else {
+                await openTrip(id: item.bookingId)
+            }
         }
     }
 

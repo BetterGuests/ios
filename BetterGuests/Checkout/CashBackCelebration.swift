@@ -8,10 +8,15 @@ struct TripNotification: Decodable, Equatable, Identifiable, Sendable {
     let kind: String
     let title: String
     var readAt: String? = nil
+    var body: String? = nil
+    var createdAt: String? = nil
+
+    var isUnread: Bool { readAt == nil }
 }
 
-private struct NotificationInbox: Decodable {
+struct NotificationInbox: Decodable {
     let notifications: [TripNotification]?
+    var unreadCount: Int? = nil
 }
 
 struct CashBackWin: Equatable, Identifiable {
@@ -41,6 +46,16 @@ extension MemberAPI {
         if isSample && !LaunchOptions.flag("celebrate") { return [] }
         let inbox = try await get("api/v1/notifications", fixture: "fixture-notifications", as: NotificationInbox.self)
         return inbox.notifications ?? []
+    }
+
+    func notificationInbox() async throws -> NotificationInbox {
+        try await get("api/v1/notifications", fixture: "fixture-notifications", as: NotificationInbox.self)
+    }
+
+    func markAllNotificationsRead() async throws {
+        try requireSignIn()
+        if isSample { return }
+        try await client.send(.post, "api/v1/notifications/read", token: await session.token())
     }
 
     func markNotificationRead(id: String) async throws {

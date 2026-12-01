@@ -12,6 +12,8 @@ struct HelpLinks: View {
         SitePage.information.first { $0.path == "/" + path }
     }
     @State private var list = LaunchOptions.string("helplist").flatMap(HelpList.init(rawValue:))
+    @State private var feedback: FeedbackKind?
+    @Environment(SessionStore.self) private var session
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,6 +21,16 @@ struct HelpLinks: View {
             BGRow("How it works", action: { list = .howItWorks }) { Image(systemName: "lightbulb") }
             BGRow("Trust and safety", action: { page = .trust }) { Image(systemName: "checkmark.shield") }
             BGRow("Legal", action: { list = .legal }) { Image(systemName: "doc.text") }
+            BGRow("Send feedback", action: { ask(.idea) }) { Image(systemName: "text.bubble") }
+            BGRow("Report a bug", action: { ask(.bug) }) { Image(systemName: "ladybug") }
+        }
+        .sheet(item: $feedback) { kind in
+            FeedbackSheet(
+                api: MemberAPI(client: .configured, session: session.provider),
+                kind: kind,
+                page: "/app/profile",
+                close: { feedback = nil }
+            )
         }
         .sheet(item: $page) { SitePageView(page: $0) }
         .sheet(item: $list) { list in
@@ -27,6 +39,12 @@ struct HelpLinks: View {
             case .legal: LegalSheet()
             }
         }
+    }
+}
+
+private extension HelpLinks {
+    func ask(_ kind: FeedbackKind) {
+        if session.user == nil { session.presentsAuth = true } else { feedback = kind }
     }
 }
 

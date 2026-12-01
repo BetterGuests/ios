@@ -7,4 +7,5 @@ enum Route: Hashable {
     case hostListings
     case bookingRequests
     case map(String)
+    case notifications
 }

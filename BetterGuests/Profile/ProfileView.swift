@@ -6,9 +6,11 @@ struct ProfileView: View {
     let api: MemberAPI
     let listing: (String) -> Listing?
     let openListing: (Listing) -> Void
+    let openNotifications: () -> Void
     let signOut: () -> Void
 
     @Environment(SessionStore.self) private var session
+    @Environment(NotificationsModel.self) private var notifications
     @State private var profile: PublicProfile?
     @State private var stamps: [TravelStamp]?
     @State private var loadFailed = false
@@ -205,6 +207,13 @@ struct ProfileView: View {
 
     private var account: some View {
         VStack(spacing: 0) {
+            if notifications.unreadCount > 0 {
+                BGRow("Notifications", value: "\(notifications.unreadCount) new", action: openNotifications) {
+                    Image(systemName: "bell")
+                }
+            } else {
+                BGRow("Notifications", action: openNotifications) { Image(systemName: "bell") }
+            }
             BGRow("Wishlists", action: {
                 stub = "Wishlists are on the website"
             }) {

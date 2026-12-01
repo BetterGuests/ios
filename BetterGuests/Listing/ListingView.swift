@@ -14,6 +14,7 @@ struct ListingView: View {
     @State private var slide: Int? = 0
     @State private var sheet: ListingSheet?
     @State private var asksSignIn = false
+    @State private var reportsListing = false
     @State private var isPastGallery = false
     @State private var summary: ReviewSummaryReply?
     @State private var selection: DateSelection
@@ -98,6 +99,13 @@ struct ListingView: View {
         .toolbarColorScheme(isPastGallery ? nil : .dark, for: .navigationBar)
         .sheet(item: $sheet) { ListingSheetView(sheet: $0, listing: listing, reviews: reviews) }
         .signInNotice(isPresented: $asksSignIn)
+        .sheet(isPresented: $reportsListing) {
+            ReportSheet(
+                subject: .listing(id: listing.id),
+                api: MemberAPI(client: client, session: session.provider),
+                close: { reportsListing = false }
+            )
+        }
         .fullScreenCover(isPresented: $books) {
             BookingView(listing: listing, client: client, dates: selection, guests: guests)
         }
@@ -253,6 +261,14 @@ struct ListingView: View {
                     .accessibilityLabel(Text("Share"))
             }
             round("bookmark", label: "Save") { asksSignIn = true }
+            if messageHost != nil {
+                Menu {
+                    Button("Report this listing", systemImage: "flag") {
+                        if session.user == nil { asksSignIn = true } else { reportsListing = true }
+                    }
+                } label: { roundLabel("ellipsis") }
+                    .accessibilityLabel(Text("More options"))
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
