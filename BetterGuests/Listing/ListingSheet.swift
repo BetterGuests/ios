@@ -36,6 +36,7 @@ struct ListingSheetView: View {
         }
         .presentationBackground(BGColor.ground)
         .presentationCornerRadius(BGRadius.sheet)
+        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder

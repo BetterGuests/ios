@@ -9,6 +9,8 @@ struct RootView: View {
     @State private var stub: String?
 
     @State private var hosting = HostingModel()
+    @State private var profilePhoto: UIImage?
+    @Environment(\.colorScheme) private var colorScheme
 
     private var isHosting: Bool {
         session.user != nil && (hosting.hasListings || LaunchOptions.flag("hosting"))
@@ -23,7 +25,10 @@ struct RootView: View {
         TabView(selection: tabSelection) {
             ForEach(AppTab.visible(hosting: isHosting)) { tab in
                 stack(for: tab)
-                    .tabItem { Label(tab.label, systemImage: tab.symbol) }
+                    .tabItem {
+                        tabIcon(tab)
+                            .accessibilityLabel(tab.label)
+                    }
                     .tag(tab)
             }
         }
@@ -33,14 +38,7 @@ struct RootView: View {
         .sheet(isPresented: $session.presentsAuth) {
             AuthSheet().environment(session)
         }
-        .alert(
-            "Could not sign out",
-            isPresented: Binding(get: { session.problem != nil }, set: { if !$0 { session.problem = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(session.problem ?? "")
-        }
+        .errorToast(session.problem)
         .onChange(of: session.user, initial: true) { session.rememberSignedInUser() }
         .task {
             await explore.load()
@@ -48,11 +46,25 @@ struct RootView: View {
             if LaunchOptions.string("auth") != nil { session.presentsAuth = true }
         }
         .task(id: session.user) { await hosting.load(api: api, signedIn: session.user != nil) }
+        .task(id: session.user?.avatarURL) {
+            profilePhoto = nil
+            profilePhoto = await ProfileTabIcon.load(session.user?.avatarURL)
+        }
         .onChange(of: session.user) {
             if session.user == nil {
                 paths = [:]
                 if selection == .hosting { selection = .profile }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func tabIcon(_ tab: AppTab) -> some View {
+        if tab == .profile, let profilePhoto {
+            Image(uiImage: ProfileTabIcon.image(photo: profilePhoto, selected: selection == tab, scheme: colorScheme))
+        } else {
+            Image(systemName: tab.symbol)
+                .environment(\.symbolVariants, .none)
         }
     }
 
@@ -87,7 +99,12 @@ struct RootView: View {
             ExploreView(model: explore) { push(.listing($0)) }
         case .trips:
             if session.user != nil {
-                TripsView(api: api, cover: cover, open: { push(.trip($0)) }, explore: { selection = .explore })
+                TripsView(
+                    api: api,
+                    listing: { explore.listing(id: $0) },
+                    open: { push(.trip($0)) },
+                    explore: { selection = .explore }
+                )
             } else {
                 SignInGate(image: "leather-suitcase.png", title: "Sign in to view your trips", message: "Your dates, door codes and hosts live here.")
             }
@@ -103,6 +120,7 @@ struct RootView: View {
                     model: hosting,
                     cover: cover,
                     openReservation: { push(.reservation($0)) },
+                    openRequests: { push(.bookingRequests) },
                     openListing: openOwnListing,
                     reload: { Task { await hosting.load(api: api, signedIn: true) } }
                 )
@@ -143,7 +161,16 @@ struct RootView: View {
             ReservationView(
                 booking: booking,
                 api: api,
-                message: { Task { await openThread(listingID: booking.listingId) } }
+                message: { await openThread(bookingID: booking.id) },
+                onAnswered: answered
+            )
+            .background(BGColor.ground)
+        case .bookingRequests:
+            BookingRequestsView(
+                api: api,
+                open: { push(.reservation($0)) },
+                message: { await openThread(bookingID: $0.id) },
+                onAnswered: answered
             )
             .background(BGColor.ground)
         case .hostListings:
@@ -185,17 +212,29 @@ struct RootView: View {
         }
     }
 
+    private func openThread(bookingID: String) async -> Bool {
+        guard let conversation = try? await api.openConversation(bookingID: bookingID) else { return false }
+        push(.thread(conversation))
+        return true
+    }
+
+    private func answered(_ booking: Booking) {
+        hosting.apply(booking)
+        let api = api
+        if !api.isSample { Task { await hosting.refreshQuietly(api: api) } }
+    }
+
     private func openStay(of conversation: Conversation) async {
         if conversation.role == "host", let bookingID = conversation.stay?.bookingId {
             if let match = try? await api.hostBookings().first(where: { $0.id == bookingID }) {
                 push(.reservation(match))
             } else {
-                stub = "This reservation could not be opened."
+                BGErrorToast.show("This reservation could not be opened.")
             }
         } else if let match = explore.listing(id: conversation.listingId) {
             push(.listing(match))
         } else {
-            stub = "This stay is no longer listed."
+            BGErrorToast.show("This stay is no longer listed.")
         }
     }
 
@@ -215,6 +254,7 @@ struct RootView: View {
             paths[selection] = [.reservation(match)]
         }
         if LaunchOptions.flag("hostlistings") { paths[selection] = [.hostListings] }
+        if LaunchOptions.flag("requests") { paths[selection] = [.bookingRequests] }
         if let id = LaunchOptions.string("thread"),
            let match = try? await api.conversations().first(where: { $0.id == id }) {
             paths[selection] = [.thread(match)]

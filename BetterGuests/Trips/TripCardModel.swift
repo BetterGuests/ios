@@ -26,22 +26,13 @@ struct TripCardModel {
         headline = next.headline
         note = next.note
         action = next.action
-        totalLabel = Self.totalLabel(booking)
+        totalLabel = booking.totalLabel
         canWithdraw = [.requested, .pending].contains(booking.status) && !Self.isConfirmingPayment(booking)
         steps = Self.steps(booking: booking, stay: stay)
     }
 
     static func isConfirmingPayment(_ booking: Booking) -> Bool {
         booking.status == .pending && ["processing", "succeeded"].contains(booking.paymentStatus ?? "")
-    }
-
-    private static func totalLabel(_ booking: Booking) -> String {
-        if booking.status == .cancelled || booking.status == .declined { return "Total" }
-        switch booking.paymentStatus {
-        case "succeeded": return "Total paid"
-        case "authorized": return "Total on hold"
-        default: return "Total"
-        }
     }
 
     private static func currentStep(booking: Booking, stay: TripStay?) -> Int {

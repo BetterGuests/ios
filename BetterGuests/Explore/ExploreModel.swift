@@ -15,6 +15,7 @@ final class ExploreModel {
     var dates = DateSelection.fromLaunchOptions()
     var flex = DateFlex.exact
     var party = GuestCounts()
+    var filters = StayFilters()
 
     var guests: Int { party.seated }
 
@@ -25,6 +26,13 @@ final class ExploreModel {
     }
 
     var usesFixtures: Bool { client.usesFixtures }
+
+    var listings: [Listing] {
+        guard case .ready(let listings) = state else { return [] }
+        return listings
+    }
+
+    var showsResults: Bool { isSearching || filters.activeCount > 0 }
 
     var isSearching: Bool {
         !query.trimmingCharacters(in: .whitespaces).isEmpty || guests > 0 || dates.start != nil
@@ -44,8 +52,7 @@ final class ExploreModel {
     }
 
     func listing(id: String) -> Listing? {
-        guard case .ready(let listings) = state else { return nil }
-        return listings.first { $0.id == id }
+        listings.first { $0.id == id }
     }
 
     func matches(in listings: [Listing]) -> [Listing] {
@@ -55,7 +62,7 @@ final class ExploreModel {
                 || listing.place.localizedStandardContains(wanted)
                 || listing.title.localizedStandardContains(wanted)
                 || Regions.name(for: listing).localizedCaseInsensitiveCompare(wanted) == .orderedSame
-            return fitsPlace && (listing.maxGuests ?? 0) >= guests
+            return fitsPlace && (listing.maxGuests ?? 0) >= guests && filters.matches(listing)
         }
     }
 
@@ -64,5 +71,6 @@ final class ExploreModel {
         dates = DateSelection()
         flex = .exact
         party = GuestCounts()
+        filters = StayFilters()
     }
 }

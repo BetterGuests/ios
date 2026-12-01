@@ -82,18 +82,18 @@ struct TripDetailView: View {
             if !model.steps.isEmpty { steps(model.steps) }
             money(model)
             VStack(spacing: 10) {
-                BGButton(LocalizedStringKey("Message \(booking.host)"), variant: .secondary, fullWidth: true, action: message)
+                BGButton(LocalizedStringKey("Message \(booking.host)"), variant: .secondary, size: .md, fullWidth: true, action: message)
                 if model.canWithdraw {
-                    BGButton("Cancel request", variant: .danger, fullWidth: true) {
+                    BGButton("Cancel request", variant: .danger, size: .md, fullWidth: true) {
                         stub = "Cancelling is not connected. Nothing was changed."
                     }
                 }
             }
         }
         .foregroundStyle(BGColor.ink)
-        .padding(20)
+        .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liftedCard()
+        .liftedCard(radius: BGRadius.actionCard)
     }
 
     @ViewBuilder
@@ -110,14 +110,14 @@ struct TripDetailView: View {
         case .review:
             primary("Leave a review", "Reviews are not in the app yet.")
         case .rebook:
-            BGButton(booking.status == .completed ? "Book again" : "Try other dates", variant: .accent, fullWidth: true) {
+            BGButton(booking.status == .completed ? "Book again" : "Try other dates", variant: .accent, size: .md, fullWidth: true) {
                 if let listing { showListing(listing) } else { stub = "This listing is no longer shown." }
             }
         }
     }
 
     private func primary(_ label: LocalizedStringKey, _ explanation: String) -> some View {
-        BGButton(label, variant: .accent, fullWidth: true) { stub = explanation }
+        BGButton(label, variant: .accent, size: .md, fullWidth: true) { stub = explanation }
     }
 
     private func part<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -209,11 +209,7 @@ struct TripDetailView: View {
     private func money(_ model: TripCardModel) -> some View {
         VStack(spacing: 10) {
             BGDivider().padding(.bottom, 6)
-            let nights = "\(booking.nights) night\(booking.nights == 1 ? "" : "s")"
-            line(
-                "\(Money.format(cents: booking.nightlyPriceCents)) × \(nights)",
-                Money.format(cents: booking.nightlyPriceCents * booking.nights)
-            )
+            line(booking.stayLine, Money.format(cents: booking.stayAmountCents))
             if let fee = booking.cleaningFeeCents, fee > 0 {
                 line("Cleaning fee, back with chore photos", Money.format(cents: fee))
             }

@@ -11,7 +11,6 @@ struct MessagesView: View {
     @State private var showsHidden = LaunchOptions.flag("hidden")
     @State private var doomed: Conversation?
     @State private var isDeleting = false
-    @State private var deleteError: String?
     @State private var stub: String?
 
     var body: some View {
@@ -31,7 +30,6 @@ struct MessagesView: View {
                 title: "Delete this conversation?",
                 message: "It will be removed from your messages. \(conversation.counterpartyName) keeps their copy. If either of you writes again, it comes back with only the new messages.",
                 isBusy: isDeleting,
-                error: deleteError,
                 onCancel: { if !isDeleting { dismissConfirm() } },
                 onConfirm: { Task { await delete(conversation) } }
             )
@@ -43,9 +41,9 @@ struct MessagesView: View {
     private var content: some View {
         switch conversations {
         case .loading:
-            ForEach(0..<3, id: \.self) { _ in BGSkeleton(height: 72, radius: 18) }
+            ConversationListSkeleton()
         case .failed:
-            StateMessage(title: "We could not load your messages", message: "Check your connection and try again.", actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "We could not load your messages", message: "Check your connection and try again.", actionLabel: "Try again") {
                 Task { await load() }
             }
         case .ready(let all) where all.isEmpty:
@@ -147,7 +145,6 @@ struct MessagesView: View {
             stub = "Pinning is not connected yet."
         }
         Button(role: .destructive) {
-            deleteError = nil
             withoutAnimation { doomed = conversation }
         } label: {
             Label {
@@ -166,15 +163,14 @@ struct MessagesView: View {
 
     private func delete(_ conversation: Conversation) async {
         isDeleting = true
-        deleteError = nil
         defer { isDeleting = false }
         do {
             try await api.deleteConversation(id: conversation.id)
-        } catch APIError.conflict(let reason) {
-            deleteError = reason
+        } catch let error as APIError where error.status == 409 && error.serverMessage != nil {
+            BGErrorToast.show(APIError.reason(for: error))
             return
         } catch {
-            deleteError = "That conversation was not deleted. Try again."
+            BGErrorToast.show("That conversation was not deleted. Try again.")
             return
         }
         dismissConfirm()

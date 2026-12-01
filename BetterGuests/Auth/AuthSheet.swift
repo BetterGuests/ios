@@ -15,9 +15,6 @@ struct AuthSheet: View {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: BGSpace.control) {
-                    if let notice {
-                        BGBanner(.error, message: notice)
-                    }
                     stepContent
                 }
                 .padding(.horizontal, 28)
@@ -29,18 +26,16 @@ struct AuthSheet: View {
         }
         .background(BGColor.card)
         .foregroundStyle(BGColor.ink)
+        .errorToast(isSlow && !model.isReady ? AuthCopy.slowLoad : nil)
         .presentationBackground(BGColor.card)
         .presentationCornerRadius(BGRadius.sheet)
+        .presentationDragIndicator(.visible)
         .onChange(of: session.user, initial: true) { model.signedInUserChanged() }
         .onChange(of: model.isFinished) { if model.isFinished { dismiss() } }
         .task {
             try? await Task.sleep(for: Self.slowLoadDelay)
             isSlow = true
         }
-    }
-
-    private var notice: String? {
-        model.problem ?? (isSlow && !model.isReady ? AuthCopy.slowLoad : nil)
     }
 
     private var header: some View {

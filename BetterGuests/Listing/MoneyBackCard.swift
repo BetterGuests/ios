@@ -27,7 +27,7 @@ struct MoneyBackCard: View {
             ForEach(listing.cashBack ?? [], id: \.key) { group in room(group) }
             BGButton("How money back works", variant: .secondary, size: .md, fullWidth: true) { show(.moneyBack) }
         }
-        .padding(BGSpace.card)
+        .padding(BGSpace.control)
         .background(BGColor.card, in: shape)
         .overlay { shape.strokeBorder(BGColor.hairline, lineWidth: 1) }
         .contentShape(shape)
@@ -37,7 +37,7 @@ struct MoneyBackCard: View {
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous)
+        RoundedRectangle(cornerRadius: BGRadius.actionCard, style: .continuous)
     }
 
     private func room(_ group: Listing.CashBack) -> some View {

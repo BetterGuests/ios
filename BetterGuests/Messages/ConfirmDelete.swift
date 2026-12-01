@@ -5,7 +5,6 @@ struct ConfirmDelete: View {
     let title: String
     let message: String
     var isBusy = false
-    var error: String?
     let onCancel: () -> Void
     let onConfirm: () -> Void
 
@@ -29,11 +28,6 @@ struct ConfirmDelete: View {
                 Text(message)
                     .font(BGFont.sans(15))
                     .foregroundStyle(BGColor.ink2)
-                if let error {
-                    Text(error)
-                        .font(BGFont.sans(15))
-                        .foregroundStyle(BGColor.error)
-                }
                 HStack(spacing: 10) {
                     Spacer()
                     BGButton("Cancel", variant: .deny, size: .md, action: onCancel)

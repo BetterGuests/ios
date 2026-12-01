@@ -1,21 +1,23 @@
 import Foundation
 
-enum APIError: Error, Equatable {
-    case notConfigured
-    case notFound
-    case signedOut
-    case badStatus(Int)
-    case conflict(String)
+enum HTTPMethod: String, Sendable {
+    case get = "GET"
+    case post = "POST"
+    case put = "PUT"
+    case delete = "DELETE"
 }
 
 struct APIClient: Sendable {
     enum Source: Sendable {
         case remote(URL)
+        #if DEBUG
         case fixtures
+        #endif
         case unconfigured
     }
 
     let source: Source
+    var urlSession = URLSession.shared
 
     static let configured = APIClient(source: configuredSource())
 
@@ -32,7 +34,9 @@ struct APIClient: Sendable {
     }
 
     var usesFixtures: Bool {
+        #if DEBUG
         if case .fixtures = source { return true }
+        #endif
         return false
     }
 
@@ -56,17 +60,19 @@ struct APIClient: Sendable {
         try await get("api/v1/listings/\(listingID)/booked-dates", fixture: "fixture-booked", as: BookedDates.self).booked
     }
 
-    func delete(_ path: String, token: String?) async throws {
-        guard case .remote(let base) = source else { throw APIError.notConfigured }
-        var request = URLRequest(url: base.appending(path: path))
-        request.httpMethod = "DELETE"
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (body, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 409, let reason = try? JSONDecoder().decode([String: String].self, from: body)["error"] {
-            throw APIError.conflict(reason)
-        }
-        guard (200..<300).contains(status) else { throw APIError.badStatus(status) }
+    func quote(listingID: String, dates: StayDates) async throws -> Quote {
+        #if DEBUG
+        if usesFixtures { return try await sampleQuote(listingID: listingID, dates: dates) }
+        #endif
+        return try await get(
+            "api/v1/listings/\(listingID)/quote",
+            query: [
+                URLQueryItem(name: "starts_on", value: dates.startsOn),
+                URLQueryItem(name: "ends_on", value: dates.endsOn),
+            ],
+            fixture: "",
+            as: Quote.self
+        )
     }
 
     func get<Response: Decodable>(
@@ -80,22 +86,68 @@ struct APIClient: Sendable {
         switch source {
         case .unconfigured:
             throw APIError.notConfigured
+        #if DEBUG
         case .fixtures:
             guard let url = Bundle.main.url(forResource: fixture, withExtension: "json") else { throw APIError.notFound }
             data = try Data(contentsOf: url)
-        case .remote(let base):
-            var url = base.appending(path: path)
-            if !query.isEmpty { url.append(queryItems: query) }
-            var request = URLRequest(url: url)
-            if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-            let (body, response) = try await URLSession.shared.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status == 404 || status == 400 { throw APIError.notFound }
-            if status == 401 || status == 403 { throw APIError.signedOut }
-            guard (200..<300).contains(status) else { throw APIError.badStatus(status) }
-            data = body
+        #endif
+        case .remote:
+            data = try await perform(.get, path, query: query, token: token)
         }
-        return try JSONDecoder.betterGuests.decode(Response.self, from: data)
+        return try decode(data)
+    }
+
+    func send<Response: Decodable>(
+        _ method: HTTPMethod,
+        _ path: String,
+        body: (any Encodable)? = nil,
+        token: String?,
+        as type: Response.Type = Response.self
+    ) async throws -> Response {
+        try decode(try await perform(method, path, body: body, token: token))
+    }
+
+    func send(_ method: HTTPMethod, _ path: String, body: (any Encodable)? = nil, token: String?) async throws {
+        _ = try await perform(method, path, body: body, token: token)
+    }
+
+    private func perform(
+        _ method: HTTPMethod,
+        _ path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable)? = nil,
+        token: String?
+    ) async throws -> Data {
+        guard case .remote(let base) = source else { throw APIError.notConfigured }
+        var url = base.appending(path: path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var request = URLRequest(url: url)
+        request.httpMethod = method.rawValue
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder.betterGuests.encode(body)
+        }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await urlSession.data(for: request)
+        } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw APIError.offline
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw APIError(APIFailure(status: status, body: data)) }
+        return data
+    }
+
+    private func decode<Response: Decodable>(_ data: Data) throws -> Response {
+        do {
+            return try JSONDecoder.betterGuests.decode(Response.self, from: data)
+        } catch {
+            throw APIError.unreadableResponse
+        }
     }
 }
 
@@ -104,5 +156,13 @@ extension JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
+    }
+}
+
+extension JSONEncoder {
+    static var betterGuests: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        return encoder
     }
 }

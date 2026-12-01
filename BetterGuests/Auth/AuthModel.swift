@@ -50,7 +50,9 @@ final class AuthModel {
     var codeError: String?
     var firstName = ""
     var lastName = ""
-    var problem: String?
+    var problem: String? {
+        didSet { if let problem { BGErrorToast.show(problem) } }
+    }
 
     private var verification: Verification?
 

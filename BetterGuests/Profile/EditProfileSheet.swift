@@ -8,7 +8,6 @@ struct EditProfileSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ProfileEdit
     @State private var isSaving = false
-    @State private var problem: String?
     @State private var stub: String?
     @FocusState private var focused: String?
 
@@ -52,7 +51,7 @@ struct EditProfileSheet: View {
         .background(BGColor.ground)
         .stubNotice($stub)
         .interactiveDismissDisabled(isSaving)
-        .presentationDragIndicator(.hidden)
+        .presentationDragIndicator(.visible)
         .presentationCornerRadius(BGRadius.sheet)
     }
 
@@ -141,9 +140,6 @@ struct EditProfileSheet: View {
         VStack(spacing: 12) {
             BGDivider()
             VStack(spacing: 12) {
-                if let problem {
-                    BGBanner(.error, message: problem)
-                }
                 BGButton("Done", variant: .dark, isLoading: isSaving, fullWidth: true, action: submit)
             }
             .padding(.horizontal, 24)
@@ -158,10 +154,9 @@ struct EditProfileSheet: View {
             return
         }
         guard draft.hasBothNames else {
-            problem = "Add your first and last name so hosts know who is coming."
+            BGErrorToast.show("Add your first and last name so hosts know who is coming.")
             return
         }
-        problem = nil
         isSaving = true
         Task {
             defer { isSaving = false }
@@ -169,7 +164,7 @@ struct EditProfileSheet: View {
                 try await save(draft)
                 dismiss()
             } catch {
-                problem = AuthCopy.describe(error)
+                BGErrorToast.show(AuthCopy.describe(error))
             }
         }
     }

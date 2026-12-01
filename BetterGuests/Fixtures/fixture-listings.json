@@ -103,8 +103,8 @@
     "city": "Scottsdale",
     "region": "Arizona",
     "country_code": "US",
-    "latitude": 34.87,
-    "longitude": -111.76
+    "latitude": 33.49,
+    "longitude": -111.92
    },
    "type": "entire_place",
    "property_type": "house",
@@ -283,8 +283,8 @@
     "city": "Moab",
     "region": "Utah",
     "country_code": "US",
-    "latitude": 34.87,
-    "longitude": -111.76
+    "latitude": 38.57,
+    "longitude": -109.55
    },
    "type": "entire_place",
    "property_type": "house",
@@ -375,8 +375,8 @@
     "city": "Gatlinburg",
     "region": "Tennessee",
     "country_code": "US",
-    "latitude": 34.87,
-    "longitude": -111.76
+    "latitude": 35.71,
+    "longitude": -83.51
    },
    "type": "entire_place",
    "property_type": "house",
@@ -461,8 +461,8 @@
     "city": "Portland",
     "region": "Maine",
     "country_code": "US",
-    "latitude": 34.87,
-    "longitude": -111.76
+    "latitude": 45.52,
+    "longitude": -122.68
    },
    "type": "entire_place",
    "property_type": "house",

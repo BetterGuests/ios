@@ -109,7 +109,7 @@ struct ProfileView: View {
         if !user.work.isEmpty || isVerified || !user.bio.isEmpty {
             VStack(alignment: .leading, spacing: BGSpace.control) {
                 if !user.work.isEmpty { fact("briefcase", "My work: \(user.work)") }
-                if isVerified { fact("checkmark.shield", "Identity verified") }
+                if isVerified { fact("Identity verified") { BGVerifiedStamp(size: 24) } }
                 if !user.bio.isEmpty {
                     Text(user.bio)
                         .font(BGFont.sans(16))
@@ -123,9 +123,15 @@ struct ProfileView: View {
     }
 
     private func fact(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: BGSpace.control) {
+        fact(text) {
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: .light))
+        }
+    }
+
+    private func fact<Mark: View>(_ text: String, @ViewBuilder mark: () -> Mark) -> some View {
+        HStack(spacing: BGSpace.control) {
+            mark()
                 .frame(width: 28)
                 .accessibilityHidden(true)
             Text(text).font(BGFont.sans(16))
@@ -150,9 +156,9 @@ struct ProfileView: View {
     private var reviews: some View {
         let all = profile?.guestReviews.reviews ?? []
         if profile == nil {
-            if !loadFailed { BGSkeleton(height: 72) }
+            if !loadFailed { ReviewListSkeleton() }
         } else if all.isEmpty {
-            note("Reviews from your hosts will show up here.")
+            EmptyPanel(image: "guests.png", title: "No reviews yet", message: "Reviews from your hosts will show up here.")
         } else {
             VStack(alignment: .leading, spacing: BGSpace.card) {
                 ForEach(all) { review in
@@ -180,8 +186,7 @@ struct ProfileView: View {
     private var listings: some View {
         let owned = (profile?.listingIds ?? []).compactMap(listing)
         if owned.isEmpty {
-            note("Places you list will show up here.")
-            BGButton("List your place", variant: .secondary, size: .md) {
+            EmptyPanel(image: "house.webp", title: "No listings yet", message: "Places you list will show up here.", actionLabel: "List your place") {
                 stub = "Listing a place is not in the app yet."
             }
         } else {
@@ -196,12 +201,6 @@ struct ProfileView: View {
             .scrollIndicators(.hidden)
             .padding(.horizontal, -Self.gutter)
         }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(BGFont.sans(15))
-            .foregroundStyle(BGColor.ink2)
     }
 
     private var account: some View {

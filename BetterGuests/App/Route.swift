@@ -4,4 +4,5 @@ enum Route: Hashable {
     case thread(Conversation)
     case reservation(Booking)
     case hostListings
+    case bookingRequests
 }

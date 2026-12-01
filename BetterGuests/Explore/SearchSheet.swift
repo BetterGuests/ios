@@ -66,6 +66,7 @@ struct SearchSheet: View {
         .padding(BGSpace.card)
         .presentationBackground(BGColor.ground)
         .presentationCornerRadius(BGRadius.sheet)
+        .presentationDragIndicator(.visible)
         .onAppear {
             place = model.query
             dates = model.dates

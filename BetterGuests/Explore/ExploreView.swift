@@ -6,6 +6,7 @@ struct ExploreView: View {
     let open: (Listing) -> Void
 
     @State private var showsSearch = LaunchOptions.flag("search")
+    @State private var showsFilters = LaunchOptions.flag("filters")
     @State private var asksSignIn = false
 
     private static let gutter: CGFloat = 16
@@ -30,6 +31,9 @@ struct ExploreView: View {
         .sheet(isPresented: $showsSearch) {
             SearchSheet(model: model)
         }
+        .sheet(isPresented: $showsFilters) {
+            FiltersSheet(model: model)
+        }
         .signInNotice(isPresented: $asksSignIn)
     }
 
@@ -52,7 +56,7 @@ struct ExploreView: View {
             .overlay {
                 Text("Better guests\nGet rewarded here")
                     .font(BGFont.serif(40))
-                    .tracking(-1)
+                    .tracking(BGFont.serifTracking(40))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 24)
@@ -60,9 +64,12 @@ struct ExploreView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .overlay(alignment: .top) {
-                searchPill
-                    .padding(.horizontal, Self.gutter)
-                    .padding(.top, 68)
+                HStack(spacing: 10) {
+                    searchPill
+                    if model.showsResults { filterButton }
+                }
+                .padding(.horizontal, Self.gutter)
+                .padding(.top, 68)
             }
     }
 
@@ -84,6 +91,31 @@ struct ExploreView: View {
         .buttonStyle(BGPressStyle())
     }
 
+    private var filterButton: some View {
+        let count = model.filters.activeCount
+        return Button {
+            showsFilters = true
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Color(red: 0.12, green: 0.11, blue: 0.09))
+                .frame(width: 52, height: 52)
+                .background(.white, in: Circle())
+                .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(BGFont.sans(11, weight: .semibold))
+                            .foregroundStyle(BGColor.bubbleSentInk)
+                            .frame(width: 18, height: 18)
+                            .background(BGColor.bubbleSent, in: Circle())
+                    }
+                }
+        }
+        .buttonStyle(BGPressStyle())
+        .accessibilityLabel(count > 0 ? "Filters, \(count) active" : "Filters")
+    }
+
     private var searchSummary: String {
         guard model.isSearching else { return "Start your search" }
         let place = model.query.isEmpty ? "Anywhere" : model.query
@@ -101,11 +133,12 @@ struct ExploreView: View {
             BGRowSkeleton(gutter: Self.gutter)
             BGRowSkeleton(gutter: Self.gutter)
         case .failed(let message):
-            StateMessage(title: "Stays did not load", message: message, actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "Stays did not load", message: message, actionLabel: "Try again") {
                 Task { await model.load() }
             }
         case .ready(let listings) where listings.isEmpty:
-            StateMessage(
+            EmptyPanel(
+                image: "house.webp",
                 title: "No stays yet",
                 message: "There are no listings to show right now. Check back soon.",
                 actionLabel: "Check again"
@@ -113,7 +146,7 @@ struct ExploreView: View {
                 Task { await model.load() }
             }
         case .ready(let listings):
-            if model.isSearching {
+            if model.showsResults {
                 searchResults(model.matches(in: listings))
             } else {
                 ForEach(Regions.group(listings)) { group in row(group) }
@@ -150,7 +183,7 @@ struct ExploreView: View {
             BGButton("Clear", variant: .ghost, size: .sm) { model.clearSearch() }
         }
         if matches.isEmpty {
-            StateMessage(title: "No stays match", message: "Try another place or fewer guests.", actionLabel: "Clear search") {
+            EmptyPanel(image: "house.webp", title: "No stays match", message: "Try another place or loosen your filters.", actionLabel: "Clear search") {
                 model.clearSearch()
             }
         } else {

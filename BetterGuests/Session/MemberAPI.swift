@@ -31,21 +31,22 @@ struct MemberAPI: Sendable {
     }
 
     func deleteMessage(conversationID: String, messageID: String) async throws {
-        guard session.user != nil else { throw APIError.signedOut }
+        try requireSignIn()
         if isSample { return }
-        try await client.delete(
+        try await client.send(
+            .delete,
             "api/v1/conversations/\(conversationID)/messages/\(messageID)",
             token: await session.token()
         )
     }
 
     func deleteConversation(id: String) async throws {
-        guard session.user != nil else { throw APIError.signedOut }
+        try requireSignIn()
         if isSample { return }
-        try await client.delete("api/v1/conversations/\(id)", token: await session.token())
+        try await client.send(.delete, "api/v1/conversations/\(id)", token: await session.token())
     }
 
-    private var isSample: Bool {
+    var isSample: Bool {
         #if DEBUG
         if session is SampleSession { return true }
         #endif
@@ -67,7 +68,7 @@ struct MemberAPI: Sendable {
         }
         do {
             return try await get("api/v1/hosting/bookings/\(bookingID)/cashback", fixture: "", as: HostCashback.self)
-        } catch APIError.notFound {
+        } catch let error as APIError where error.status == 404 || error.status == 400 {
             return nil
         }
     }
@@ -76,13 +77,17 @@ struct MemberAPI: Sendable {
         try await get("api/v1/profile", fixture: "fixture-profile", as: PublicProfile.self)
     }
 
-    private func get<Response: Decodable>(
+    func requireSignIn() throws {
+        guard session.user != nil else { throw APIError.signedOut }
+    }
+
+    func get<Response: Decodable>(
         _ path: String,
         query: [URLQueryItem] = [],
         fixture: String,
         as type: Response.Type
     ) async throws -> Response {
-        guard session.user != nil else { throw APIError.signedOut }
+        try requireSignIn()
         return try await client.get(path, query: query, token: await session.token(), fixture: fixture, as: type)
     }
 }

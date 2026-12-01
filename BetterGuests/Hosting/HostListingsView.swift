@@ -17,6 +17,9 @@ struct HostListingsView: View {
                 BGTopBar("Listings", isHeading: true, onBack: { dismiss() })
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 12) {
+                        if case .loading = model.state {
+                            ForEach(0..<2, id: \.self) { _ in HostListingCardSkeleton() }
+                        }
                         ForEach(model.listings) { listing in card(listing) }
                         createCard
                     }

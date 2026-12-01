@@ -12,6 +12,17 @@ enum BookingStatus: String, Decodable {
         self = BookingStatus(rawValue: value) ?? .requested
     }
 
+    func reservationLabel(paymentStatus: String?) -> String {
+        switch self {
+        case .requested: "Waiting for your answer"
+        case .pending: ["authorized", "succeeded"].contains(paymentStatus ?? "") ? "Request approved" : "Waiting for payment"
+        case .declined: "Request denied"
+        case .cancelled: "Booking cancelled"
+        case .confirmed: "Confirmed"
+        case .completed: "Finished"
+        }
+    }
+
     var tripLabel: String {
         switch self {
         case .requested: "Waiting for the host"
@@ -19,7 +30,7 @@ enum BookingStatus: String, Decodable {
         case .confirmed: "Confirmed"
         case .completed: "Finished"
         case .declined: "Declined"
-        case .cancelled: "Cancelled"
+        case .cancelled: "Canceled"
         }
     }
 }
@@ -27,13 +38,14 @@ enum BookingStatus: String, Decodable {
 struct Booking: Decodable, Identifiable, Hashable {
     let id: String
     let listingId: String
-    let status: BookingStatus
-    let paymentStatus: String?
+    var status: BookingStatus
+    var paymentStatus: String?
     let role: String
     let startsOn: String
     let endsOn: String
     let nights: Int
     let nightlyPriceCents: Int
+    let stayCents: Int?
     let cleaningFeeCents: Int?
     let totalCents: Int
     let listingTitle: String
@@ -42,8 +54,12 @@ struct Booking: Decodable, Identifiable, Hashable {
     let hostName: String?
     let guestName: String?
     let guestVerified: Bool?
-    let declineReason: String?
+    var declineReason: String?
 
+    var stayAmountCents: Int { stayCents ?? nightlyPriceCents * nights }
+    var stayLine: String {
+        StayLine.text(nightlyCents: nightlyPriceCents, stayCents: stayAmountCents, nights: nights)
+    }
     var isGuest: Bool { role != "host" }
     var host: String { hostName ?? "Your host" }
     var guest: String { guestName ?? "Your guest" }
@@ -52,12 +68,21 @@ struct Booking: Decodable, Identifiable, Hashable {
     }
     var dateRange: String { "\(Dates.day(startsOn)) to \(Dates.day(endsOn))" }
     var isOpen: Bool { [.requested, .pending, .confirmed].contains(status) }
+    var totalLabel: String {
+        if status == .cancelled || status == .declined { return "Total" }
+        switch paymentStatus {
+        case "succeeded": return "Total paid"
+        case "authorized": return "Total on hold"
+        default: return "Total"
+        }
+    }
 }
 
 struct TripGroups {
     let now: [Booking]
     let upcoming: [Booking]
     let past: [Booking]
+    let cancelled: [Booking]
 
     init(_ bookings: [Booking], today: String = Dates.today()) {
         let mine = bookings.filter(\.isGuest)
@@ -68,6 +93,9 @@ struct TripGroups {
         past = mine
             .filter { !open.contains($0) && $0.status != .cancelled }
             .sorted { $0.endsOn > $1.endsOn }
+        cancelled = mine
+            .filter { $0.status == .cancelled }
+            .sorted { $0.startsOn > $1.startsOn }
     }
 }
 

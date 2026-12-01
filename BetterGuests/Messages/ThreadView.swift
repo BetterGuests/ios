@@ -83,9 +83,9 @@ struct ThreadView: View {
     private var content: some View {
         switch page {
         case .loading:
-            BGSkeleton(width: 220, height: 48, radius: 18).padding(24)
+            ThreadSkeleton()
         case .failed:
-            StateMessage(title: "We could not load this conversation", message: "Check your connection and try again.", actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "We could not load this conversation", message: "Check your connection and try again.", actionLabel: "Try again") {
                 Task { await load() }
             }
         case .ready(let page) where page.messages.isEmpty:
@@ -274,7 +274,7 @@ struct ThreadView: View {
         await vanish(message, leavesNote: false, audible: true)
         if await request.value { return }
         withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.3)) { restore(message) }
-        stub = "That message was not deleted. Try again."
+        BGErrorToast.show("That message was not deleted. Try again.")
     }
 
     private func vanish(_ message: ChatMessage, leavesNote: Bool, audible: Bool) async {
@@ -382,7 +382,7 @@ struct ThreadView: View {
                 .frame(minHeight: 44)
                 .accessibilityLabel(Text("Message to \(conversation.counterpartyName)"))
             Button {
-                stub = "Sending is not connected. Your message was not sent."
+                BGErrorToast.show("Sending is not connected. Your message was not sent.")
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .semibold))

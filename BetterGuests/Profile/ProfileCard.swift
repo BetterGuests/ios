@@ -53,13 +53,9 @@ struct ProfileCard: View {
     }
 
     private var badge: some View {
-        Image(systemName: "checkmark.shield.fill")
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(.white)
+        BGVerifiedStamp(size: 32)
             .frame(width: 38, height: 38)
-            .background(BGColor.bubbleSent, in: Circle())
-            .overlay { Circle().strokeBorder(BGColor.card, lineWidth: 3) }
-            .accessibilityHidden(true)
+            .background(BGColor.card, in: Circle())
     }
 
     private var figures: some View {

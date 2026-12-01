@@ -147,6 +147,8 @@ final class SessionStore {
             do {
                 try await Clerk.shared.auth.signOut()
             } catch {
+                problem = nil
+                await Task.yield()
                 problem = AuthCopy.describe(error)
             }
         }

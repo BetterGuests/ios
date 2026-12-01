@@ -8,6 +8,8 @@ struct Listing: Decodable, Identifiable, Hashable {
     struct Location: Decodable, Hashable {
         let city: String
         let region: String?
+        let latitude: Double?
+        let longitude: Double?
     }
 
     struct Price: Decodable, Hashable {

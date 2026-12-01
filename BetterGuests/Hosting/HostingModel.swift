@@ -19,7 +19,7 @@ struct HostCashback: Decodable {
         let key: String
         let label: String
         let hint: String?
-        let status: String
+        var status: String
         let note: String?
         let photoUrl: String?
         let submissionId: String?
@@ -31,7 +31,7 @@ struct HostCashback: Decodable {
     struct Bundle: Decodable {
         let key: String
         let label: String
-        let tasks: [Task]
+        var tasks: [Task]
     }
 
     let bookingId: String
@@ -41,10 +41,30 @@ struct HostCashback: Decodable {
     let cleaningFeeCents: Int?
     let settlesAt: String
     let settlementStatus: String?
-    let bundles: [Bundle]
+    let cashbackRefund: String?
+    var bundles: [Bundle]
 
     var moneyBackName: String { (cleaningFeeCents ?? 0) > 0 ? "Cleaning fee" : "Cash back" }
     var isSettled: Bool { settlementStatus == "settled" }
+
+    var isUndelivered: Bool { cashbackRefund == "pending" || cashbackRefund == "failed" }
+
+    var outcome: String {
+        guard isSettled else { return "on track" }
+        return isUndelivered ? "not yet delivered" : "returned"
+    }
+
+    var shownCents: Int { isSettled && !isUndelivered ? earnedCents : expectedCents }
+
+    func marking(taskKey: String, decision: PhotoDecision) -> HostCashback {
+        var copy = self
+        for bundle in copy.bundles.indices {
+            for task in copy.bundles[bundle].tasks.indices where copy.bundles[bundle].tasks[task].key == taskKey {
+                copy.bundles[bundle].tasks[task].status = decision == .approve ? "approved" : "rejected"
+            }
+        }
+        return copy
+    }
 
     var isReviewOpen: Bool {
         guard !isSettled, let deadline = Dates.instant(settlesAt) else { return false }
@@ -73,6 +93,15 @@ final class HostingModel {
 
     var stays: [Booking] {
         bookings.filter { [.pending, .confirmed, .completed].contains($0.status) }
+    }
+
+    func apply(_ booking: Booking) {
+        bookings = bookings.map { $0.id == booking.id ? booking : $0 }
+    }
+
+    func refreshQuietly(api: MemberAPI) async {
+        guard let latest = try? await api.hostBookings() else { return }
+        bookings = latest
     }
 
     func load(api: MemberAPI, signedIn: Bool) async {

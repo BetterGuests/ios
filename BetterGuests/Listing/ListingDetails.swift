@@ -98,18 +98,26 @@ struct ListingDetails: View {
             if let top = listing.topPercent, top > 0 {
                 highlight("trophy", "Top \(top)% of stays", "Ranked by guest ratings on Better Guests.")
             }
-            highlight("checkmark.seal.fill", "Verified host", "Identity checked by Better Guests.", tint: BGColor.bubbleSent)
+            highlight(title: "Verified host", detail: "Identity checked by Better Guests.") {
+                BGVerifiedStamp(size: 28)
+            }
             ForEach(AmenityStyle.highlights(listing.amenityLabels), id: \.self) { label in
                 highlight(AmenityStyle.symbol(label), label, "Listed by your host.")
             }
         }
     }
 
-    private func highlight(_ symbol: String, _ title: String, _ detail: String, tint: Color = BGColor.ink) -> some View {
-        HStack(alignment: .top, spacing: 16) {
+    private func highlight(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        highlight(title: title, detail: detail) {
             Image(systemName: symbol)
                 .font(.system(size: 22, weight: .light))
-                .foregroundStyle(tint)
+                .foregroundStyle(BGColor.ink)
+        }
+    }
+
+    private func highlight<Mark: View>(title: String, detail: String, @ViewBuilder mark: () -> Mark) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            mark()
                 .frame(width: 40)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -139,11 +147,11 @@ struct ListingDetails: View {
             }
             BGButton("Show more", variant: .secondary, size: .md, fullWidth: true) { show(.rules) }
         }
-        .padding(BGSpace.card)
+        .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BGColor.card, in: RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
+        .background(BGColor.card, in: RoundedRectangle(cornerRadius: BGRadius.actionCard, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous).strokeBorder(BGColor.hairline, lineWidth: 1)
+            RoundedRectangle(cornerRadius: BGRadius.actionCard, style: .continuous).strokeBorder(BGColor.hairline, lineWidth: 1)
         }
     }
 

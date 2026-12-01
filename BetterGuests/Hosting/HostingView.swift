@@ -11,24 +11,30 @@ struct HostingView: View {
     let model: HostingModel
     let cover: (String) -> URL?
     let openReservation: (Booking) -> Void
+    let openRequests: () -> Void
     let openListing: (String?) -> Void
     let reload: () -> Void
 
     @State private var tab = HostTab.overview
     @State private var picked = CalendarDay.today
     @State private var stub: String?
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .largeTitle) private var scaledChipWidth: CGFloat = Self.chipWidth
+    @ScaledMetric(relativeTo: .largeTitle) private var scaledChipHeight: CGFloat = Self.chipHeight
 
     private static let gutter: CGFloat = 16
     private static let stripLength = 14
+    private static let chipWidth: CGFloat = 48
+    private static let chipHeight: CGFloat = 68
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BGSpace.card) {
                 switch model.state {
                 case .loading:
-                    BGSkeleton(height: 320, radius: 22)
+                    HostingSkeleton()
                 case .failed:
-                    StateMessage(title: "Hosting did not load", message: "Check your connection and try again.", actionLabel: "Try again", action: reload)
+                    EmptyPanel(image: "camp-lantern.webp", title: "Hosting did not load", message: "Check your connection and try again.", actionLabel: "Try again", action: reload)
                 case .ready:
                     if tab == .overview {
                         overview
@@ -52,12 +58,10 @@ struct HostingView: View {
         BGSegmented(
             "Hosting",
             options: HostTab.allCases.map { BGSegmentOption($0, label: $0.label) },
-            selection: $tab,
-            fullWidth: false,
-            style: .pills
+            selection: $tab
         )
-        .padding(.vertical, 2)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Self.gutter)
+        .padding(.vertical, 8)
         .background(BGColor.ground)
     }
 
@@ -115,8 +119,9 @@ struct HostingView: View {
                 Text(name)
                     .font(BGFont.sans(12))
                     .foregroundStyle(BGColor.ink)
-                    .lineLimit(1)
-                    .frame(width: 80)
+                    .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
+                    .multilineTextAlignment(.center)
+                    .frame(width: textSize.isAccessibilitySize ? 120 : 80)
             }
         }
         .buttonStyle(BGPressStyle())
@@ -124,7 +129,11 @@ struct HostingView: View {
 
     private var requests: some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading("Booking requests")
+            HStack(spacing: 12) {
+                heading("Booking requests")
+                Spacer(minLength: 0)
+                BGButton("See all", variant: .link, size: .sm, action: openRequests)
+            }
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     ForEach(model.requests) { booking in
@@ -226,11 +235,11 @@ struct HostingView: View {
                     .frame(width: 5, height: 5)
             }
             .foregroundStyle(isPicked ? BGColor.onPrimary : BGColor.ink)
-            .frame(width: 48, height: 68)
+            .frame(width: max(Self.chipWidth, scaledChipWidth), height: max(Self.chipHeight, scaledChipHeight))
             .background(isPicked ? BGColor.primary : BGColor.sunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(BGPressStyle())
-        .accessibilityLabel(Text(day.formatted("EEEEMMMMd") + (isBusy ? ", arrivals or departures" : "")))
+        .accessibilityLabel(Text(day.formatted("EEEEMMMMd") + (isBusy ? ", has check-ins or checkouts" : "")))
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 }
