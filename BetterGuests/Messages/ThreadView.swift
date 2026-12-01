@@ -7,11 +7,13 @@ struct ThreadView: View {
     let api: MemberAPI
     let cover: URL?
     let openStay: () -> Void
+    let openPerson: () -> Void
     let viewStay: (String) -> Void
 
     @State private var loaded: ThreadModel?
     @State private var draft = ""
     @State private var stub: String?
+    @State private var showsReport = false
     @State private var showsPeople = LaunchOptions.flag("peopleopen")
     @State private var removals = MessageRemovals()
     @State private var isAtEnd = true
@@ -51,6 +53,16 @@ struct ThreadView: View {
             if showsReconnecting { ReconnectingPill() }
         }
         .stubNotice($stub)
+        .sheet(isPresented: $showsReport) {
+            ReportSheet(
+                name: conversation.counterpartyName,
+                target: conversation.role == "guest" ? "host" : "guest",
+                conversationID: conversation.id,
+                api: api
+            ) { showsReport = false }
+            .presentationDetents([.large])
+            .presentationBackground(BGColor.ground)
+        }
         .task { await run() }
         .task(id: realtime.isConnected) { await watchConnection() }
         .onDisappear { loaded?.leave() }
@@ -120,12 +132,12 @@ struct ThreadView: View {
                 cover: cover,
                 isOpen: $showsPeople,
                 openStay: openStay,
-                openPerson: { stub = "Viewing profiles is not in the app yet" }
+                openPerson: openPerson
             )
             .frame(maxWidth: .infinity)
             Menu {
                 Button(conversation.role == "guest" ? "Report this host" : "Report this guest", systemImage: "flag") {
-                    stub = "Reporting is not in the app yet. Nothing was sent."
+                    showsReport = true
                 }
             } label: {
                 Image(systemName: "ellipsis")

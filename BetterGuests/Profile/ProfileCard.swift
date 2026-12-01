@@ -5,7 +5,7 @@ struct ProfileCard: View {
     let user: SessionUser
     let isVerified: Bool
     let stats: [ProfileStat]
-    let changePhoto: () -> Void
+    var changePhoto: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .center, spacing: BGSpace.control) {
@@ -24,17 +24,8 @@ struct ProfileCard: View {
 
     private var identity: some View {
         VStack(spacing: 4) {
-            Button(action: changePhoto) {
-                BGAvatar(name: user.name, url: user.avatarURL, size: .lg)
-                    .scaleEffect(1.25)
-                    .frame(width: 120, height: 120)
-                    .overlay(alignment: .bottomTrailing) {
-                        if isVerified { badge }
-                    }
-            }
-            .buttonStyle(BGPressStyle())
-            .accessibilityLabel(Text(isVerified ? "Change your photo, ID verified" : "Change your photo"))
-            .padding(.bottom, 8)
+            avatarControl
+                .padding(.bottom, 8)
             Text(user.shortName)
                 .font(BGFont.sans(30, weight: .semibold, relativeTo: .title))
                 .tracking(-0.9)
@@ -49,6 +40,28 @@ struct ProfileCard: View {
                     .foregroundStyle(BGColor.ink2)
                     .multilineTextAlignment(.center)
             }
+        }
+    }
+
+    private var avatar: some View {
+        BGAvatar(name: user.name, url: user.avatarURL, size: .lg)
+            .scaleEffect(1.25)
+            .frame(width: 120, height: 120)
+            .overlay(alignment: .bottomTrailing) {
+                if isVerified { badge }
+            }
+    }
+
+    @ViewBuilder
+    private var avatarControl: some View {
+        if let changePhoto {
+            Button(action: changePhoto) { avatar }
+                .buttonStyle(BGPressStyle())
+                .accessibilityLabel(Text(isVerified ? "Change your photo, ID verified" : "Change your photo"))
+        } else {
+            avatar
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(isVerified ? "\(user.name), ID verified" : user.name))
         }
     }
 

@@ -29,6 +29,11 @@ struct ClerkSession: SessionProvider {
     }
 
     @MainActor
+    static func setPhoto(_ jpeg: Data, on account: User) async throws {
+        _ = try await account.setProfileImage(imageData: jpeg)
+    }
+
+    @MainActor
     static func save(_ edit: ProfileEdit, to account: User) async throws {
         let updated = try await account.update(.init(firstName: edit.firstName, lastName: edit.lastName))
         var metadata: [String: JSON] = [:]

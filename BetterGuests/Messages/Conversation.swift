@@ -16,6 +16,7 @@ struct Conversation: Decodable, Identifiable, Hashable {
     let listingId: String
     let listingTitle: String
     let role: String
+    let counterpartyId: String?
     let counterpartyName: String
     let counterpartyAvatarUrl: String?
     let lastMessageAt: String?
@@ -58,6 +59,7 @@ extension Conversation {
             listingId: listingId,
             listingTitle: listingTitle,
             role: role,
+            counterpartyId: nil,
             counterpartyName: counterpartyName,
             counterpartyAvatarUrl: nil,
             lastMessageAt: nil,

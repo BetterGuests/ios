@@ -137,6 +137,14 @@ final class SessionStore {
         try await ClerkSession.save(cleaned, to: account)
     }
 
+    func savePhoto(_ jpeg: Data) async throws {
+        #if DEBUG
+        if sample != nil { return }
+        #endif
+        guard ClerkSetup.isEnabled, let account = Clerk.shared.user else { throw APIError.signedOut }
+        try await ClerkSession.setPhoto(jpeg, on: account)
+    }
+
     func signOut() {
         if sample != nil {
             sample = nil

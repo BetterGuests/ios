@@ -1,4 +1,5 @@
 import BetterGuestsUI
+import PhotosUI
 import SwiftUI
 
 struct ProfileView: View {
@@ -15,6 +16,19 @@ struct ProfileView: View {
     @State private var isEditing = false
     @State private var stub: String?
     @State private var showsGallery = false
+    @State private var banner: URL?
+    @State private var cropShape = CropShape.avatar
+    @State private var showsPicker = false
+    @State private var picked: PhotosPickerItem?
+    @State private var crop: PendingCrop?
+    @State private var showsPreview = false
+    @State private var confirmsBannerRemoval = false
+
+    struct PendingCrop: Identifiable {
+        let id = UUID()
+        let image: UIImage
+        let shape: CropShape
+    }
 
     private static let gutter: CGFloat = 20
 
@@ -23,11 +37,12 @@ struct ProfileView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: BGSpace.card) {
                     actions
+                    bannerHeader
                     ProfileCard(
                         user: user,
                         isVerified: profile?.verified == true,
                         stats: stats,
-                        changePhoto: { stub = "Changing your photo is not in the app yet" }
+                        changePhoto: { choose(.avatar) }
                     )
                     if loadFailed { retry }
                     about
@@ -54,8 +69,37 @@ struct ProfileView: View {
         }
         .solidStatusBar()
         .stubNotice($stub)
+        .photosPicker(isPresented: $showsPicker, selection: $picked, matching: .images)
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            Task { await open(item) }
+        }
+        .sheet(item: $crop) { pending in
+            ImageCropper(image: pending.image, shape: pending.shape, save: { try await store($0, shape: pending.shape) }) {
+                crop = nil
+            }
+            .presentationDetents([.large])
+            .presentationBackground(BGColor.ground)
+        }
+        .sheet(isPresented: $showsPreview) {
+            if let id = profile?.id {
+                OtherProfileView(
+                    userID: id, name: user.name, avatarURL: user.avatarURL,
+                    api: api, listing: listing,
+                    openListing: { showsPreview = false; openListing($0) }
+                )
+                .presentationBackground(BGColor.ground)
+            }
+        }
+        .confirmationDialog("Remove banner?", isPresented: $confirmsBannerRemoval, titleVisibility: .visible) {
+            Button("Remove banner", role: .destructive) { Task { await removeBanner() } }
+        } message: {
+            Text("Your profile will have no banner.")
+        }
         .sheet(isPresented: $isEditing) {
-            EditProfileSheet(user: user) { try await session.saveProfile($0) }
+            EditProfileSheet(user: user, changePhoto: { isEditing = false; choose(.avatar) }) {
+                try await session.saveProfile($0)
+            }
         }
         .onAppear {
             if LaunchOptions.flag("editprofile") { isEditing = true }
@@ -89,9 +133,76 @@ struct ProfileView: View {
                 .buttonStyle(BGPressStyle())
                 .accessibilityLabel(Text("Share profile"))
             }
+            if profile?.id != nil {
+                BGButton("Preview", variant: .secondary, size: .md) { showsPreview = true }
+            }
             BGButton("Edit", variant: .deny, size: .md) { isEditing = true }
         }
         .padding(.top, 8)
+    }
+
+    private var bannerHeader: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let banner {
+                    AsyncImage(url: banner) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() } else { BGColor.sunken }
+                    }
+                } else {
+                    BGColor.sunken
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .aspectRatio(3, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
+            .accessibilityHidden(true)
+            Menu {
+                Button(banner == nil ? "Add banner" : "Change banner", systemImage: "photo") { choose(.banner) }
+                if banner != nil {
+                    Button("Remove banner", systemImage: "trash", role: .destructive) { confirmsBannerRemoval = true }
+                }
+            } label: {
+                Label(banner == nil ? "Add banner" : "Change banner", systemImage: "camera.fill")
+                    .font(BGFont.sans(14, weight: .medium))
+                    .foregroundStyle(BGColor.ink)
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(BGColor.card, in: Capsule())
+            }
+            .padding(10)
+        }
+    }
+
+    private func choose(_ shape: CropShape) {
+        cropShape = shape
+        picked = nil
+        showsPicker = true
+    }
+
+    private func open(_ item: PhotosPickerItem) async {
+        defer { picked = nil }
+        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+            stub = "We could not open that picture. Try another."
+            return
+        }
+        crop = PendingCrop(image: image, shape: cropShape)
+    }
+
+    private func store(_ jpeg: Data, shape: CropShape) async throws {
+        switch shape {
+        case .avatar: try await session.savePhoto(jpeg)
+        case .banner: banner = try await api.saveBanner(jpeg) ?? banner
+        }
+        crop = nil
+    }
+
+    private func removeBanner() async {
+        do {
+            try await api.removeBanner()
+            banner = nil
+        } catch {
+            stub = ProfileImage.describe(error)
+        }
     }
 
     private var retry: some View {
@@ -160,25 +271,7 @@ struct ProfileView: View {
         } else if all.isEmpty {
             EmptyPanel(image: "guests.png", title: "No reviews yet")
         } else {
-            VStack(alignment: .leading, spacing: BGSpace.card) {
-                ForEach(all) { review in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 12) {
-                            BGAvatar(name: review.authorName, size: .sm)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(review.authorName).font(BGFont.sans(15, weight: .semibold))
-                                Text("\(String(repeating: "★", count: review.rating)) · \(Dates.monthYear(review.createdAt))")
-                                    .font(BGFont.sans(13))
-                                    .foregroundStyle(BGColor.ink2)
-                                    .accessibilityLabel(Text("Rated \(review.rating) out of 5, \(Dates.monthYear(review.createdAt))"))
-                            }
-                        }
-                        Text(review.comment).font(BGFont.sans(15))
-                    }
-                    .foregroundStyle(BGColor.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
+            ProfileReviewList(reviews: all)
         }
     }
 
@@ -227,11 +320,13 @@ struct ProfileView: View {
         loadFailed = false
         async let loadedProfile = api.profile()
         async let loadedBookings = api.bookings()
+        async let loadedBanner = api.bannerURL()
         do {
             profile = try await loadedProfile
         } catch {
             loadFailed = true
         }
+        banner = try? await loadedBanner
         do {
             stamps = TravelStamp.earned(from: try await loadedBookings)
         } catch {
