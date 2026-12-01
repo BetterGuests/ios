@@ -15,6 +15,8 @@ struct RootView: View {
     @State private var cashBackWin: CashBackWin?
     @State private var shownWins: Set<String> = []
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("bg.theme") private var theme = AppTheme.system.rawValue
+    @State private var needsAge = false
     @Environment(\.scenePhase) private var scenePhase
 
     private var isHosting: Bool {
@@ -38,6 +40,9 @@ struct RootView: View {
             }
         }
         .tint(BGColor.ink)
+        .preferredColorScheme(AppTheme(rawValue: theme)?.scheme)
+        .task(id: session.user) { await checkAge() }
+        .sheet(isPresented: $needsAge) { AgeConfirmSheet(api: api) { needsAge = false } }
         .sheet(item: $reservation) { reservationSheet($0) }
         .overlay {
             if let win = cashBackWin {
@@ -289,6 +294,11 @@ struct RootView: View {
         } catch {
             BGErrorToast.show(APIError.reason(for: error))
         }
+    }
+
+    private func checkAge() async {
+        guard session.user != nil, !api.isSample, let status = try? await api.complianceStatus() else { return }
+        needsAge = !status.adultConfirmed
     }
 
     private func checkForCashBack() async {
