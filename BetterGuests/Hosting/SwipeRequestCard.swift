@@ -55,7 +55,7 @@ struct SwipeRequestCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            BGShadow.rest(RoundedRectangle(cornerRadius: BGRadius.actionCard, style: .continuous).fill(BGColor.card))
+            BGShadow.rest(RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous).fill(BGColor.card))
         }
         .overlay(alignment: .topTrailing) { stamp }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
@@ -146,10 +146,6 @@ struct SwipeRequestCard: View {
                 .disabled(busy != nil)
             }
             .padding(.top, 14)
-            Text("Swipe right to approve, left to deny.")
-                .font(BGFont.sans(13))
-                .foregroundStyle(BGColor.ink2)
-                .frame(maxWidth: .infinity)
             BGButton("Details", variant: .link, size: .md, action: onDetails)
                 .padding(.leading, -4)
                 .disabled(busy != nil)

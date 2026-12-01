@@ -1,0 +1,7 @@
+{
+ "b-past": {"booking_id": "b-past", "listing_title": "Saguaro House", "role": "guest", "subject_name": "Priya", "can_review": true, "window_closes_at": "2026-12-10T18:00:00Z"},
+ "b-past-flagstaff": {"booking_id": "b-past-flagstaff", "listing_title": "Pine Cabin", "role": "guest", "subject_name": "Sam", "can_review": false, "window_closes_at": "2026-06-01T18:00:00Z",
+  "mine": {"id": "r1", "author_name": "Maya", "rating": 5, "comment": "Just like the photos.", "created_at": "2026-05-19T18:00:00Z"},
+  "theirs": {"id": "r2", "author_name": "Sam", "rating": 5, "comment": "Left the place spotless.", "created_at": "2026-05-20T18:00:00Z"}},
+ "b-now": {"booking_id": "b-now", "listing_title": "Emerald Escape", "role": "guest", "subject_name": "Jordan", "can_review": true, "window_closes_at": "2026-12-17T18:00:00Z"}
+}

@@ -45,19 +45,86 @@ struct ListingSheetView: View {
         case .about:
             ForEach(listing.paragraphs, id: \.self) { Text($0).font(BGFont.sans(16)) }
         case .amenities:
-            ForEach(listing.amenityLabels, id: \.self) { Bullet(symbol: AmenityStyle.symbol($0), text: $0) }
+            DividedList(listing.amenityLabels, id: \.self) { label in
+                HStack(spacing: BGSpace.control) {
+                    AmenityIcon(label: label)
+                    Text(label).font(BGFont.sans(16))
+                }
+            }
         case .reviews:
-            ForEach(reviews.reviews ?? []) { ReviewCard(review: $0) }
+            VStack(alignment: .leading, spacing: 32) {
+                ForEach(reviews.reviews ?? []) { ReviewCard(review: $0) }
+            }
         case .rules:
-            ForEach(HouseRules.lines(for: listing), id: \.text) { Bullet(symbol: $0.symbol, text: $0.text) }
+            DividedList(HouseRules.lines(for: listing), id: \.text) { Bullet(symbol: $0.symbol, text: $0.text) }
         case .moneyBack:
             Text(moneyBackExplanation).font(BGFont.sans(16))
+            ForEach(listing.cashBack ?? [], id: \.key) { MoneyBackRoom(group: $0) }
         }
     }
 
     private var moneyBackExplanation: String {
         listing.cleaningFeeCents > 0
-            ? "Snap a photo of each chore, and its share of your cleaning fee goes back to your card. Your host has 72 hours after checkout to reject a photo."
-            : "Do a bundle, snap a photo of each task, and its amount goes back to your card. Every task is optional. Your host has 72 hours after checkout to reject a photo."
+            ? "Each chore photo refunds its share of your cleaning fee. Your host has 72 hours after checkout to reject a photo."
+            : "Optional. Photograph every task in a bundle to get its amount back. Your host has 72 hours after checkout to reject a photo."
+    }
+}
+
+struct DividedList<Item, ID: Hashable, Row: View>: View {
+    private let items: [Item]
+    private let id: KeyPath<Item, ID>
+    private let row: (Item) -> Row
+
+    init(_ items: [Item], id: KeyPath<Item, ID>, @ViewBuilder row: @escaping (Item) -> Row) {
+        self.items = items
+        self.id = id
+        self.row = row
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if index > 0 { BGDivider() }
+                row(item)
+                    .id(item[keyPath: id])
+                    .padding(.vertical, 18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+private struct MoneyBackRoom: View {
+    let group: Listing.CashBack
+
+    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BGSpace.control) {
+            HStack {
+                Text(group.label).font(BGFont.sans(17, weight: .medium))
+                Spacer()
+                Text("+\(Money.format(cents: group.amountCents))")
+                    .font(BGFont.sans(15, weight: .semibold))
+                    .foregroundStyle(BGColor.verifiedInk)
+            }
+            LazyVGrid(columns: Self.columns, spacing: 12) {
+                ForEach(group.chores ?? [], id: \.self) { chore in
+                    VStack(spacing: 8) {
+                        Image(uiImage: .bundled(ChoreArt.file(chore, group: group.key)))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 80, height: 80)
+                            .accessibilityHidden(true)
+                        Text(chore).font(BGFont.sans(14, weight: .medium)).multilineTextAlignment(.center)
+                    }
+                    .padding(.vertical, 16)
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(BGColor.sunken, in: RoundedRectangle(cornerRadius: BGRadius.input, style: .continuous))
+                }
+            }
+        }
+        .padding(.top, BGSpace.control)
     }
 }

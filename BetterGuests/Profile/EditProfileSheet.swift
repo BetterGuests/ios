@@ -24,12 +24,7 @@ struct EditProfileSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     photo
-                    Text("My profile")
-                        .font(BGFont.sans(24, weight: .semibold, relativeTo: .title2))
-                        .tracking(-0.7)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.bottom, 8)
-                    Text("Hosts and guests can see your profile, so they know who is coming.")
+                    Text("Hosts and guests can see your profile.")
                         .font(BGFont.sans(15))
                         .foregroundStyle(BGColor.ink2)
                         .padding(.bottom, 12)
@@ -74,7 +69,7 @@ struct EditProfileSheet: View {
             .frame(width: 168, height: 168)
             .overlay(alignment: .bottom) {
                 Button {
-                    stub = "Changing your photo is not in the app yet."
+                    stub = "Changing your photo is not in the app yet"
                 } label: {
                     Label("Edit", systemImage: "camera.fill")
                         .font(BGFont.sans(15, weight: .medium))
@@ -154,7 +149,7 @@ struct EditProfileSheet: View {
             return
         }
         guard draft.hasBothNames else {
-            BGErrorToast.show("Add your first and last name so hosts know who is coming.")
+            BGErrorToast.show(AuthCopy.missingName)
             return
         }
         isSaving = true

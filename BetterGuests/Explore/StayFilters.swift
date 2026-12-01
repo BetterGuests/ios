@@ -65,6 +65,11 @@ struct StayFilters: Equatable {
         maximumNightly = min(Self.priceLimit, max(value, minimumNightly + Self.priceStep))
     }
 
+    static func price(from origin: Int, dragged share: Double) -> Int {
+        let steps = (share * Double(priceLimit / priceStep)).rounded()
+        return origin + Int(steps) * priceStep
+    }
+
     mutating func toggle(_ amenity: FilterAmenity) {
         amenities.formSymmetricDifference([amenity])
     }

@@ -1,0 +1,35 @@
+{
+ "b-now": {
+  "booking_id": "b-now",
+  "role": "guest",
+  "can_cancel": false,
+  "amount_cents": 77200,
+  "refund_cents": 0,
+  "currency": "usd",
+  "can_report": true,
+  "report_closes_at": "2026-12-03T18:00:00Z"
+ },
+ "b-cancelled": {
+  "booking_id": "b-cancelled",
+  "role": "guest",
+  "can_cancel": false,
+  "amount_cents": 50000,
+  "refund_cents": 0,
+  "currency": "usd",
+  "can_report": false,
+  "cancellation": {
+   "cancelled_by": "guest",
+   "refund_cents": 50000,
+   "refund_status": "succeeded"
+  }
+ },
+ "h-arriving": {
+  "booking_id": "h-arriving",
+  "role": "host",
+  "can_cancel": true,
+  "amount_cents": 60000,
+  "refund_cents": 60000,
+  "currency": "usd",
+  "can_report": false
+ }
+}

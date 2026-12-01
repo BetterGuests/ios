@@ -40,7 +40,7 @@ struct BookingRequestsView: View {
         case .loading:
             BookingRequestsSkeleton()
         case .failed:
-            EmptyPanel(image: "camp-lantern.webp", title: "Booking requests did not load", message: "Check your connection and try again.", actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "Booking requests didn’t load", message: "Check your connection.", actionLabel: "Try again") {
                 requests = .loading
                 Task { await load() }
             }

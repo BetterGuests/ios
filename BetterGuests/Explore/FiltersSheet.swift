@@ -6,6 +6,7 @@ struct FiltersSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var titleScrolledAway = false
+    @FocusState private var priceFocus: PriceBound?
 
     private static let gutter: CGFloat = 20
     private static let scrollSpace = "filtersScroll"
@@ -19,7 +20,7 @@ struct FiltersSheet: View {
                     group("Stay options", divided: false) { options }
                     group("Type of place") { categories }
                     group("Price per night") {
-                        PriceRange(filters: $model.filters, listings: model.listings)
+                        PriceRange(filters: $model.filters, listings: model.listings, focus: $priceFocus)
                     }
                     group("Guests") { guests }
                 }
@@ -105,8 +106,8 @@ struct FiltersSheet: View {
                 Image(uiImage: UIImage.bundled(amenity.imageName))
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 64, height: 64)
-                    .frame(width: 112, height: 104)
+                    .frame(width: 72, height: 72)
+                    .frame(width: 140, height: 133)
                     .background(isSelected ? BGColor.sunken : BGColor.card, in: shape)
                     .overlay(shape.strokeBorder(isSelected ? BGColor.primary : BGColor.secondaryBorder, lineWidth: isSelected ? 2 : 1))
                 Text(amenity.label).font(BGFont.sans(14, weight: .medium))
@@ -160,7 +161,10 @@ struct FiltersSheet: View {
     private var footer: some View {
         let count = model.matches(in: model.listings).count
         return HStack {
-            BGButton("Clear all", variant: .ghost, size: .md) { model.filters = StayFilters() }
+            BGButton("Clear all", variant: .ghost) {
+                priceFocus = nil
+                model.filters = StayFilters()
+            }
             Spacer()
             BGButton(LocalizedStringKey("Show \(count) \(count == 1 ? "stay" : "stays")")) { dismiss() }
         }

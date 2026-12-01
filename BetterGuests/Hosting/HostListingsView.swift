@@ -27,9 +27,6 @@ struct HostListingsView: View {
                 .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
                 .scrollIndicators(.hidden)
                 .padding(.horizontal, -Self.gutter)
-                Text("Editing, calendars and importing listings are on the website for now.")
-                    .font(BGFont.sans(13))
-                    .foregroundStyle(BGColor.ink2)
             }
             .padding(.horizontal, Self.gutter)
             .padding(.vertical, 12)
@@ -45,7 +42,7 @@ struct HostListingsView: View {
             if listing.isPublished {
                 open(listing.id)
             } else {
-                stub = "Finishing a draft listing is not in the app yet."
+                stub = "Finishing a draft listing is not in the app yet"
             }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
@@ -80,7 +77,7 @@ struct HostListingsView: View {
 
     private var createCard: some View {
         Button {
-            stub = "Creating a listing is not in the app yet."
+            stub = "Creating a listing is not in the app yet"
         } label: {
             VStack(spacing: 10) {
                 Image(systemName: "plus").font(.system(size: 28, weight: .light))

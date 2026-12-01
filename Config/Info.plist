@@ -6,5 +6,9 @@
 	<string>$(BG_API_BASE_URL)</string>
 	<key>BGClerkPublishableKey</key>
 	<string>$(BG_CLERK_PUBLISHABLE_KEY)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera takes photos of your checkout chores.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location centers the map on stays near you.</string>
 </dict>
 </plist>

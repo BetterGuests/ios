@@ -22,7 +22,7 @@ struct Conversation: Decodable, Identifiable, Hashable {
     let lastMessagePreview: String?
     let unreadCount: Int
     let counterpartyReplyMinutes: Int?
-    let pinned: Bool
+    var pinned: Bool
     let stayEnded: Bool
     let stay: Stay?
     let canDelete: Bool?
@@ -40,9 +40,35 @@ struct Conversation: Decodable, Identifiable, Hashable {
 
     var replyPace: String? {
         guard let minutes = counterpartyReplyMinutes, minutes > 0 else { return nil }
-        if minutes < 60 { return "within an hour" }
-        if minutes < 1440 { return "within \(Int((Double(minutes) / 60).rounded(.up))) hours" }
-        return "in a day or more"
+        switch minutes {
+        case ...5: return "within a few minutes"
+        case ..<60: return "within \((minutes + 4) / 5 * 5) minutes"
+        case 60: return "within an hour"
+        case ..<360: return "within a few hours"
+        case ..<1440: return "within a day"
+        default: return "in a day or more"
+        }
+    }
+}
+
+extension Conversation {
+    init(id: String, listingId: String, listingTitle: String, role: String, counterpartyName: String) {
+        self.init(
+            id: id,
+            listingId: listingId,
+            listingTitle: listingTitle,
+            role: role,
+            counterpartyName: counterpartyName,
+            counterpartyAvatarUrl: nil,
+            lastMessageAt: nil,
+            lastMessagePreview: nil,
+            unreadCount: 0,
+            counterpartyReplyMinutes: nil,
+            pinned: false,
+            stayEnded: false,
+            stay: nil,
+            canDelete: false
+        )
     }
 }
 
@@ -51,28 +77,30 @@ struct MessagePage: Decodable {
     let hasMore: Bool
 }
 
-struct ChatMessage: Decodable, Identifiable {
-    struct Reply: Decodable {
+struct ChatMessage: Decodable, Identifiable, Equatable, Sendable {
+    struct Reply: Decodable, Equatable, Sendable {
         let id: String?
         let senderRole: String?
         var body: String
     }
 
-    struct Reaction: Decodable {
+    struct Reaction: Decodable, Equatable, Sendable {
         let emoji: String
+        let role: String?
     }
 
     let id: String
     let senderRole: String
     var body: String
     let createdAt: String
-    let bookingId: String?
-    var replyTo: Reply?
-    var reactions: [Reaction]?
-    let automatic: Bool?
-    let `private`: Bool?
-    var details: String?
-    var removed: Bool?
+    var bookingId: String? = nil
+    var replyTo: Reply? = nil
+    var reactions: [Reaction]? = nil
+    var automatic: Bool? = nil
+    var `private`: Bool? = nil
+    var details: String? = nil
+    var removed: Bool? = nil
+    var delivery: MessageDelivery? = nil
 
     var isRemoved: Bool { removed == true }
 
@@ -90,11 +118,6 @@ struct ChatMessage: Decodable, Identifiable {
 
     var shownText: String {
         guard let details, !details.isEmpty else { return body }
-        return "\(body)\n\n\(details)"
-    }
-
-    var reactionCounts: [(emoji: String, count: Int)] {
-        let all = (reactions ?? []).map(\.emoji)
-        return Set(all).sorted().map { emoji in (emoji, all.filter { $0 == emoji }.count) }
+        return details
     }
 }

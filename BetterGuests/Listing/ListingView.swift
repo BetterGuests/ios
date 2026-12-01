@@ -3,9 +3,11 @@ import SwiftUI
 
 struct ListingView: View {
     let client: APIClient
-    var dates = DateSelection()
     var guests = GuestCounts()
+    var messageHost: (() async -> Void)?
 
+    @State private var isMessaging = false
+    @Environment(SessionStore.self) private var session
     @State private var listing: Listing
     @State private var reviews = ListingReviews.empty
     @State private var reviewsFailed = false
@@ -13,6 +15,13 @@ struct ListingView: View {
     @State private var sheet: ListingSheet?
     @State private var asksSignIn = false
     @State private var isPastGallery = false
+    @State private var summary: ReviewSummaryReply?
+    @State private var selection: DateSelection
+    @State private var booked: [BookedRange] = []
+    @State private var quoteReply: (dates: StayDates, quote: Quote?)?
+    @State private var cover: ListingCover?
+    @State private var page: SitePage?
+    @State private var editsDates = LaunchOptions.flag("editdates")
     @Environment(\.dismiss) private var dismiss
 
     private static let espresso = Color(red: 31 / 255, green: 27 / 255, blue: 22 / 255)
@@ -23,11 +32,18 @@ struct ListingView: View {
 
     @State private var books = LaunchOptions.flag("book")
 
-    init(listing: Listing, client: APIClient, dates: DateSelection = DateSelection(), guests: GuestCounts = GuestCounts()) {
+    init(
+        listing: Listing,
+        client: APIClient,
+        dates: DateSelection = DateSelection(),
+        guests: GuestCounts = GuestCounts(),
+        messageHost: (() async -> Void)? = nil
+    ) {
         self._listing = State(initialValue: listing)
+        self._selection = State(initialValue: dates)
         self.client = client
-        self.dates = dates
         self.guests = guests
+        self.messageHost = messageHost
     }
 
     var body: some View {
@@ -40,7 +56,12 @@ struct ListingView: View {
                         listing: listing,
                         reviews: reviews,
                         reviewsFailed: reviewsFailed,
-                        show: { sheet = $0 }
+                        summary: summary,
+                        isRareFind: RareFind.applies(to: booked),
+                        stayTotalCents: stayTotalCents,
+                        showsMessageHost: messageHost != nil,
+                        isMessaging: isMessaging,
+                        actions: actions
                     )
                     .padding(.horizontal, 16)
                     .padding(.top, 32)
@@ -64,15 +85,121 @@ struct ListingView: View {
         }
         .background(BGColor.ground)
         .overlay(alignment: .top) { floatingActions }
-        .safeAreaInset(edge: .bottom, spacing: 0) { reserveBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ReserveBar(
+                listing: listing,
+                dates: selection,
+                quote: quote,
+                editDates: { editsDates = true },
+                reserve: reserve
+            )
+        }
         .toolbar(.hidden, for: .navigationBar)
         .toolbarColorScheme(isPastGallery ? nil : .dark, for: .navigationBar)
         .sheet(item: $sheet) { ListingSheetView(sheet: $0, listing: listing, reviews: reviews) }
         .signInNotice(isPresented: $asksSignIn)
         .fullScreenCover(isPresented: $books) {
-            BookingView(listing: listing, client: client, dates: dates, guests: guests)
+            BookingView(listing: listing, client: client, dates: selection, guests: guests)
         }
+        .sheet(isPresented: $editsDates) {
+            DatesSheet(selection: $selection, booked: booked, minimumNights: listing.minimumNights ?? 1)
+        }
+        .sheet(item: $page) { SitePageView(page: $0) }
+        .fullScreenCover(item: $cover) { coverView($0) }
         .task { await load() }
+        .task { await loadAvailability() }
+        .task { await loadSummary() }
+        .task(id: stayDates) { await loadQuote() }
+        .onAppear(perform: openLaunchCover)
+    }
+
+    private var actions: ListingActions {
+        ListingActions(
+            show: { sheet = $0 },
+            openBedroom: { room in cover = room.photoIndex.map { .photo($0) } ?? .tour },
+            openMap: { cover = .map },
+            openPage: { page = $0 },
+            messageHost: startConversation
+        )
+    }
+
+    @ViewBuilder
+    private func coverView(_ cover: ListingCover) -> some View {
+        switch cover {
+        case .tour:
+            PhotoTourView(urls: listing.photoURLs, name: listing.title)
+        case .photo(let index):
+            PhotoViewer(urls: listing.photoURLs, name: listing.title, start: index)
+        case .map:
+            if let home = listing.coordinate {
+                StayMapView(listing: listing, home: home, client: client)
+            }
+        }
+    }
+
+    private func openLaunchCover() {
+        if LaunchOptions.flag("tour") { cover = .tour }
+        if LaunchOptions.flag("staymap") { cover = .map }
+        if let wanted = LaunchOptions.string("listingsheet") { sheet = ListingSheet(rawValue: wanted) }
+    }
+
+    private var stayDates: StayDates? {
+        guard let start = selection.start, let end = selection.end, selection.nights > 0 else { return nil }
+        return StayDates(startsOn: start.iso, endsOn: end.iso)
+    }
+
+    private var quote: Loadable<Quote> {
+        guard let quoteReply, quoteReply.dates == stayDates else { return .loading }
+        return quoteReply.quote.map { .ready($0) } ?? .failed
+    }
+
+    private var stayTotalCents: Int? {
+        guard selection.nights > 0 else { return nil }
+        if case .ready(let quote) = quote { return quote.stayCents }
+        return listing.price.map { $0.nightlyCents * selection.nights }
+    }
+
+    private func startConversation() {
+        guard let messageHost, !isMessaging else { return }
+        if session.user == nil {
+            if ClerkSetup.isEnabled {
+                session.requestSignIn()
+            } else {
+                asksSignIn = true
+            }
+            return
+        }
+        isMessaging = true
+        Task {
+            await messageHost()
+            isMessaging = false
+        }
+    }
+
+    private func reserve() {
+        if stayDates == nil {
+            editsDates = true
+        } else {
+            books = true
+        }
+    }
+
+    private func loadAvailability() async {
+        let loaded = try? await client.bookedDates(listingID: listing.id)
+        guard !Task.isCancelled else { return }
+        booked = loaded ?? []
+        selection = selection.orFirstOpenStay(booked: booked, minimumNights: listing.minimumNights ?? 1)
+    }
+
+    private func loadSummary() async {
+        summary = try? await client.reviewSummary(listingID: listing.id)
+    }
+
+    private func loadQuote() async {
+        guard let wanted = stayDates else { return }
+        let loaded = try? await client.quote(listingID: listing.id, dates: wanted)
+        guard !Task.isCancelled else { return }
+        quoteReply = (wanted, loaded)
     }
 
     private func load() async {
@@ -94,8 +221,8 @@ struct ListingView: View {
     private var gallery: some View {
         let photos = listing.photoURLs
         return Color.clear
-            .aspectRatio(8 / 7, contentMode: .fit)
-            .overlay { PhotoPager(urls: photos, slide: $slide) }
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .overlay { PhotoPager(urls: photos, slide: $slide) { cover = .tour } }
             .overlay(alignment: .bottomTrailing) {
                 if !photos.isEmpty {
                     Text("\((slide ?? 0) + 1) / \(photos.count)")
@@ -153,35 +280,6 @@ struct ListingView: View {
             .background(isPastGallery ? BGColor.card : .black.opacity(0.4), in: Circle())
             .overlay { Circle().strokeBorder(isPastGallery ? BGColor.hairline : .white.opacity(0.18), lineWidth: 1) }
     }
-
-    private var reserveBar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let price = listing.price {
-                (Text(Money.wholeDollars(cents: price.nightlyCents)).font(BGFont.sans(16, weight: .semibold))
-                    + Text(nightSuffix))
-                    .font(BGFont.sans(16))
-                    .foregroundStyle(BGColor.ink)
-            }
-            if let start = dates.start {
-                let note = CancellationNote(checkIn: start)
-                Label("\(note.lead) \(note.strong)", systemImage: "checkmark")
-                    .font(BGFont.sans(13))
-                    .foregroundStyle(BGColor.ink2)
-            }
-            BGButton("Request to book", variant: .accent, size: .md, fullWidth: true) { books = true }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BGColor.ground.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { BGColor.hairline.frame(height: 1) }
-    }
-
-    private var nightSuffix: String {
-        let fee = listing.cleaningFeeCents
-        return fee > 0 ? " night + \(Money.format(cents: fee)) cleaning" : " night"
-    }
 }
 
 enum ShareLinkTarget {
@@ -193,6 +291,7 @@ enum ShareLinkTarget {
 struct PhotoPager: View {
     let urls: [URL]
     @Binding var slide: Int?
+    var open: () -> Void = {}
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -210,7 +309,10 @@ struct PhotoPager: View {
                         }
                         .containerRelativeFrame([.horizontal, .vertical])
                         .clipped()
-                        .accessibilityLabel(Text("Photo \(index + 1) of \(urls.count)"))
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: open)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel(Text("Open photo \(index + 1) of \(urls.count)"))
                 }
             }
             .scrollTargetLayout()
@@ -219,6 +321,20 @@ struct PhotoPager: View {
         .scrollPosition(id: $slide)
         .scrollIndicators(.hidden)
         .background(BGColor.sunken)
+    }
+}
+
+private enum ListingCover: Identifiable {
+    case tour
+    case photo(Int)
+    case map
+
+    var id: String {
+        switch self {
+        case .tour: "tour"
+        case .photo(let index): "photo-\(index)"
+        case .map: "map"
+        }
     }
 }
 

@@ -129,8 +129,7 @@ struct GuestSummaryCard: View {
                 .font(BGFont.sans(14))
                 .foregroundStyle(BGColor.ink)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(BGColor.sunken, in: shape)
         .overlay { shape.strokeBorder(BGColor.hairline, lineWidth: 1) }

@@ -6,6 +6,7 @@ struct ReservationView: View {
     private let api: MemberAPI
     private let message: () async -> Bool
     private let onAnswered: (Booking) -> Void
+    private let review: (String) -> Void
 
     @State private var latest: Booking?
     @State private var reputation = GuestReputation()
@@ -16,28 +17,35 @@ struct ReservationView: View {
     @State private var reason = ""
     @State private var rejecting: String?
     @State private var note = ""
-    @State private var noteError = false
     @State private var answering: Verdict?
     @State private var idLapsed = false
     @State private var notice: String?
     @State private var reviewing: (key: String, decision: PhotoDecision)?
     @State private var reviewed: (label: String, text: String)?
     @State private var isMessaging = false
+    @State private var trip: TripModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     init(
         booking: Booking,
         api: MemberAPI,
         message: @escaping () async -> Bool,
-        onAnswered: @escaping (Booking) -> Void
+        onAnswered: @escaping (Booking) -> Void,
+        review: @escaping (String) -> Void
     ) {
         original = booking
         self.api = api
         self.message = message
         self.onAnswered = onAnswered
+        self.review = review
+        _trip = State(initialValue: TripModel(booking: booking, api: api))
     }
 
-    private var booking: Booking { latest ?? original }
+    private var booking: Booking {
+        if trip.booking.status == .cancelled { return trip.booking }
+        return latest ?? original
+    }
     private var isRequest: Bool { booking.status == .requested }
     private var isApprovable: Bool { booking.paymentStatus == "authorized" }
     private var hasPhotos: Bool { [.confirmed, .completed].contains(booking.status) }
@@ -46,24 +54,31 @@ struct ReservationView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: BGSpace.card) {
-                    BGTopBar(isRequest ? "Booking request" : booking.guest, isHeading: true, onBack: { dismiss() })
+                    BGTopBar(
+                        isRequest ? "Booking request" : booking.guest,
+                        isHeading: true,
+                        onBack: { dismiss() },
+                        isClose: true
+                    )
                     if let notice { BGBanner(.info, message: notice) }
-                    guest
-                    if let summary = reputation.summary, let text = summary.text {
-                        GuestSummaryCard(summary: summary, text: text)
-                    }
-                    stayCard
-                    moneyCard
                     if isRequest {
+                        guest
+                        summaryCard
+                        stayCard
+                        moneyCard
                         decide.id("decide")
                     } else {
+                        if let tripNotice = trip.notice { BGBanner(.info, message: tripNotice) }
+                        tripCard
+                        guest
+                        summaryCard
                         lapsed
-                        messaging
                         photos.id("photos")
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.top, 24)
+                .padding(.bottom, 12)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -76,9 +91,8 @@ struct ReservationView: View {
             }
         }
         .background(BGColor.ground)
-        .solidStatusBar()
-        .toolbar(.hidden, for: .navigationBar)
         .loadsReputation(bookingID: original.id, api: api, into: $reputation)
+        .onChange(of: trip.booking.status) { onAnswered(trip.booking) }
     }
 
     private var guest: some View {
@@ -159,10 +173,50 @@ struct ReservationView: View {
         .font(BGFont.sans(15, weight: weight))
     }
 
+    @ViewBuilder
+    private var summaryCard: some View {
+        if let summary = reputation.summary, let text = summary.text {
+            GuestSummaryCard(summary: summary, text: text)
+        }
+    }
+
+    private var tripCard: some View {
+        let card = TripCardModel(booking: trip.booking, stay: stay, reviews: trip.reviews)
+        return VStack(alignment: .leading, spacing: 24) {
+            TripHeader(card: card)
+            if card.action == .review {
+                BGButton(LocalizedStringKey("Review \(booking.guest)"), size: .md, fullWidth: true) { review(booking.id) }
+            } else if card.action == .seeReviews {
+                BGButton("See reviews", variant: .secondary, size: .md, fullWidth: true) { review(booking.id) }
+            }
+            if let address = stay?.address, !address.lines.isEmpty { TripAddressPart(address: address) }
+            if booking.status == .confirmed, stay?.phase != "checked_out", let arrival = stay?.arrival {
+                TripArrivalPart(title: "What your guest sees", arrival: arrival)
+            }
+            if !card.steps.isEmpty { TripStepsPart(steps: card.steps) }
+            TripMoneyPart(booking: booking, card: card)
+            TripPart {
+                messaging
+                if booking.status == .confirmed {
+                    BGButton("Edit check-in details", variant: .secondary, size: .md, fullWidth: true) {
+                        if let page = URL(string: "https://better-guests.com/hosting/listings/\(booking.listingId)/arrival") {
+                            openURL(page)
+                        }
+                    }
+                }
+            }
+            if !trip.isAwaitingAnswer { CancellationSection(model: trip) }
+        }
+        .foregroundStyle(BGColor.ink)
+        .padding(BGSpace.control)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .liftedCard(radius: BGRadius.card)
+    }
+
     private var answerNote: String {
         isApprovable
-            ? "Answer within 12 hours, or by check-in if that is sooner. They are charged only if you approve."
-            : "We are still confirming the hold on their card."
+            ? "Answer within 12 hours, or by check-in if sooner. Charged only if you approve."
+            : "Confirming card hold."
     }
 
     private var decide: some View {
@@ -204,7 +258,7 @@ struct ReservationView: View {
     }
 
     private var messaging: some View {
-        BGButton("Message \(booking.guest)", variant: .secondary, isLoading: isMessaging, fullWidth: true) {
+        BGButton("Message \(booking.guest)", variant: .secondary, size: .md, isLoading: isMessaging, fullWidth: true) {
             Task { await openMessages() }
         }
     }
@@ -215,7 +269,7 @@ struct ReservationView: View {
         case .loading:
             ChorePhotosSkeleton()
         case .failed where hasPhotos:
-            EmptyPanel(image: "camp-lantern.webp", title: "Chore photos did not load", message: "Check your connection and try again.", actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "Chore photos didn’t load", message: "Check your connection.", actionLabel: "Try again") {
                 Task { await load() }
             }
         case .ready(let trip?) where !trip.bundles.isEmpty:
@@ -279,7 +333,7 @@ struct ReservationView: View {
                     if let url = task.photoUrl.flatMap(ReservationView.photoURL) {
                         BGCardPhotos([url], isPageable: false)
                     } else {
-                        Text("Photo preview is not available.")
+                        Text("Preview unavailable")
                             .font(BGFont.sans(14))
                             .foregroundStyle(BGColor.ink3)
                     }
@@ -293,19 +347,14 @@ struct ReservationView: View {
                     .font(BGFont.sans(14))
                     .foregroundStyle(BGColor.ink2)
                 if task.submissionId == nil {
-                    Text("We cannot review this photo yet. Pull down to refresh and try again.")
+                    Text("Not ready to review. Pull down to refresh.")
                         .font(BGFont.sans(14))
                         .foregroundStyle(BGColor.error)
                 } else if rejecting == task.key {
-                    BGTextField(
-                        "Why are you rejecting this photo?",
-                        text: $note,
-                        error: noteError ? LocalizedStringKey(PhotoReview.noteRequired) : nil
-                    )
-                    .onChange(of: note) {
-                        if note.count > PhotoReview.maximumNote { note = String(note.prefix(PhotoReview.maximumNote)) }
-                        if !RequestAnswer.written(note).isEmpty { noteError = false }
-                    }
+                    BGTextField("Why are you rejecting this photo?", text: $note)
+                        .onChange(of: note) {
+                            if note.count > PhotoReview.maximumNote { note = String(note.prefix(PhotoReview.maximumNote)) }
+                        }
                     HStack(spacing: 10) {
                         BGButton("Reject photo", variant: .danger, size: .md, isLoading: reviewing?.key == task.key) {
                             Task { await review(task, .reject, in: trip) }
@@ -323,7 +372,6 @@ struct ReservationView: View {
                         BGButton("Reject", variant: .danger, size: .md) {
                             rejecting = task.key
                             note = ""
-                            noteError = false
                         }
                         .disabled(reviewing != nil)
                     }
@@ -346,6 +394,8 @@ struct ReservationView: View {
         stay = try? await api.stay(bookingID: booking.id)
         isLoadingStay = false
         guard !isRequest else { return }
+        await trip.loadDetails()
+        await trip.loadCancellation()
         do {
             cashback = .ready(try await api.hostCashback(bookingID: booking.id))
         } catch is CancellationError {
@@ -394,8 +444,10 @@ struct ReservationView: View {
     private func review(_ task: HostCashback.Task, _ decision: PhotoDecision, in trip: HostCashback) async {
         guard let submissionID = task.submissionId, reviewing == nil else { return }
         let written = decision == .reject ? RequestAnswer.written(note) : ""
-        noteError = decision == .reject && written.isEmpty
-        if noteError { return }
+        if decision == .reject && written.isEmpty {
+            BGErrorToast.show(PhotoReview.noteRequired)
+            return
+        }
         reviewing = (task.key, decision)
         do {
             try await api.reviewPhoto(submissionID: submissionID, decision: decision, note: written)
@@ -427,10 +479,10 @@ struct ReservationView: View {
 
 private extension View {
     func requestPanel() -> some View {
-        padding(20)
+        padding(BGSpace.control)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                BGShadow.raised(RoundedRectangle(cornerRadius: BGRadius.actionCard, style: .continuous).fill(BGColor.card))
+                BGShadow.raised(RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous).fill(BGColor.card))
             }
     }
 }

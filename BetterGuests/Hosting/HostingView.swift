@@ -34,12 +34,12 @@ struct HostingView: View {
                 case .loading:
                     HostingSkeleton()
                 case .failed:
-                    EmptyPanel(image: "camp-lantern.webp", title: "Hosting did not load", message: "Check your connection and try again.", actionLabel: "Try again", action: reload)
+                    EmptyPanel(image: "camp-lantern.webp", title: "Hosting didn’t load", message: "Check your connection.", actionLabel: "Try again", action: reload)
                 case .ready:
                     if tab == .overview {
                         overview
                     } else {
-                        EmptyPanel(image: "leather-suitcase.png", title: "Payouts are not in the app yet", message: "See your earnings and set up payouts on the website.")
+                        EmptyPanel(image: "leather-suitcase.png", title: "Payouts are on the website")
                     }
                 }
             }
@@ -70,7 +70,7 @@ struct HostingView: View {
         rail
         if !model.requests.isEmpty { requests }
         if model.stays.isEmpty {
-            EmptyPanel(image: "guests.png", title: "Nothing booked yet", message: "Publish a listing and bookings will show up here.")
+            EmptyPanel(image: "guests.png", title: "Nothing booked yet")
         } else {
             week
         }
@@ -84,7 +84,7 @@ struct HostingView: View {
                         railTile(listing.title) {
                             openListing(listing.id)
                         } face: {
-                            CoverThumb(url: cover(listing.id), side: 76, radius: 22)
+                            CoverThumb(url: cover(listing.id), side: 76, radius: BGRadius.card)
                                 .overlay {
                                     if cover(listing.id) == nil {
                                         Image(systemName: "house")
@@ -95,13 +95,13 @@ struct HostingView: View {
                         }
                     }
                     railTile("New listing") {
-                        stub = "Creating a listing is not in the app yet."
+                        stub = "Creating a listing is not in the app yet"
                     } face: {
                         Image(systemName: "plus")
                             .font(.system(size: 22, weight: .light))
                             .foregroundStyle(BGColor.ink)
                             .frame(width: 76, height: 76)
-                            .background(BGColor.sunken, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .background(BGColor.sunken, in: RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
                     }
                 }
             }
@@ -174,7 +174,7 @@ struct HostingView: View {
             .foregroundStyle(BGColor.ink)
             .padding(BGSpace.control)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .liftedCard(radius: 18)
+            .liftedCard(radius: BGRadius.card)
         }
         .buttonStyle(BGPressStyle())
     }

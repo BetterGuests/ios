@@ -113,7 +113,7 @@ struct BookingView: View {
     private var stayCard: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
             HStack(spacing: 14) {
-                CoverThumb(url: listing.cardPhotoURLs.first, side: 88, radius: 16)
+                CoverThumb(url: listing.cardPhotoURLs.first, side: 88, radius: BGRadius.chip)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(listing.title).font(BGFont.sans(16, weight: .semibold))
                     Text(listing.place).font(BGFont.sans(13)).foregroundStyle(BGColor.ink2)
@@ -143,7 +143,7 @@ struct BookingView: View {
         .foregroundStyle(BGColor.ink)
         .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liftedCard(radius: BGRadius.actionCard)
+        .liftedCard(radius: BGRadius.card)
     }
 
     private var cancellationTerms: String {
@@ -184,7 +184,7 @@ struct BookingView: View {
                         .foregroundStyle(BGColor.error)
                 }
             } else {
-                Text(minimumNights > 1 ? "Pick at least \(minimumNights) nights to see your total." : "Pick your dates to see your total.")
+                Text(minimumNights > 1 ? "Minimum \(minimumNights) nights" : "Add dates to see your total")
                     .font(BGFont.sans(14))
                     .foregroundStyle(BGColor.ink2)
             }
@@ -192,7 +192,7 @@ struct BookingView: View {
         .foregroundStyle(BGColor.ink)
         .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liftedCard(radius: BGRadius.actionCard)
+        .liftedCard(radius: BGRadius.card)
     }
 
     @ViewBuilder
@@ -204,7 +204,7 @@ struct BookingView: View {
         BGDivider()
         line("Total USD", Money.format(cents: totalCents), weight: .semibold)
         if cleaningFeeCents > 0 {
-            Text("Send a photo of each chore from checkout day, within 24 hours of checkout, to get the cleaning fee back. It counts unless your host rejects it. Your host keeps the share for a chore with no photo or a rejected one.")
+            Text("Send a photo of each chore within 24 hours of checkout to get the cleaning fee back. Your host keeps the share for missing or rejected photos.")
                 .font(BGFont.sans(13))
                 .foregroundStyle(BGColor.ink2)
         }
@@ -215,8 +215,8 @@ struct BookingView: View {
             Text("Payment method")
                 .font(BGFont.sans(16, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
-            BGBanner(message: "Card payments are not in the app yet. Nothing is charged or held here.")
-            Text("We hold the total when you book. You are charged only if your host approves. If they do not, the hold is released.")
+            BGBanner(message: "Card payments are not in the app yet. Nothing is charged or held.")
+            Text("The total is held when you book. Charged only if your host approves; otherwise the hold is released.")
                 .font(BGFont.sans(13))
                 .foregroundStyle(BGColor.ink2)
             BGButton("Confirm and pay", size: .md, fullWidth: true) {
@@ -231,7 +231,7 @@ struct BookingView: View {
         .foregroundStyle(BGColor.ink)
         .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liftedCard(radius: BGRadius.actionCard)
+        .liftedCard(radius: BGRadius.card)
     }
 
     private func block<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -280,7 +280,7 @@ struct BookingView: View {
                     minimumAdults: 1,
                     petsAllowed: listing.allowsPets
                 )
-                Text("This place has a maximum of \(listing.maxGuests ?? 16) guests, not including infants.\(listing.allowsPets ? "" : " Pets aren't allowed.")")
+                Text("Max \(listing.maxGuests ?? 16) guests, not counting infants.\(listing.allowsPets ? "" : " No pets.")")
                     .font(BGFont.sans(13))
                     .foregroundStyle(BGColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -342,9 +342,11 @@ struct DatesSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
             SheetHeading(title: headline)
-            Text(selection.start == nil ? "Add your travel dates for exact pricing" : selection.summary)
-                .font(BGFont.sans(14))
-                .foregroundStyle(BGColor.ink2)
+            if selection.start != nil {
+                Text(selection.summary)
+                    .font(BGFont.sans(14))
+                    .foregroundStyle(BGColor.ink2)
+            }
             RangeCalendar(selection: $selection, booked: booked, minimumNights: minimumNights)
             HStack {
                 BGButton("Clear dates", variant: .ghost, size: .md) { selection = DateSelection() }
@@ -356,5 +358,6 @@ struct DatesSheet: View {
         .padding(BGSpace.card)
         .presentationBackground(BGColor.ground)
         .presentationCornerRadius(BGRadius.sheet)
+        .presentationDragIndicator(.visible)
     }
 }

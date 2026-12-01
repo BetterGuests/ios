@@ -65,9 +65,9 @@ enum APIError: Error, Equatable {
 
     static func reason(for error: any Error) -> String {
         guard let error = error as? APIError else { return fallbackReason }
-        if error == .offline { return "You seem to be offline. Try again." }
+        if error == .offline { return "You are offline. Try again." }
         if error == .signedOut { return "Sign in again, then try once more." }
-        if let status = error.status, status >= 500 { return "Something broke on our side. Try again." }
+        if let status = error.status, status >= 500 { return "Something went wrong. Try again." }
         guard let message = error.serverMessage else { return fallbackReason }
         return sentence(message)
     }

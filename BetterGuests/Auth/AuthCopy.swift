@@ -3,35 +3,35 @@ import Foundation
 
 enum AuthCopy {
     static let invalidEmail = "Enter an email like name@example.com."
-    static let slowLoad = "This is taking longer than usual. Check your connection and try again."
-    static let missingName = "Add your first and last name so hosts know who is coming."
-    static let nameNotSaved = "We could not save your name. Try again."
-    static let extraStep = "This account needs one more step that is not ready here yet. Contact support."
-    static let signUpIncomplete = "We need one more detail to finish your account. Contact support."
-    static let unsupportedIdentifier = "We cannot send a code to that. Try another way in."
+    static let slowLoad = "Still loading. Check your connection."
+    static let missingName = "Add your first and last name."
+    static let nameNotSaved = "Name not saved. Try again."
+    static let extraStep = "This account needs a step the app does not support yet. Contact support."
+    static let signUpIncomplete = "Account setup is incomplete. Contact support."
+    static let unsupportedIdentifier = "Cannot send a code to that. Try another sign-in method."
 
-    private static let wrongCode = "That code is not right. Check it and try again."
+    private static let wrongCode = "Wrong code. Try again."
     private static let tooManyTries = "Too many tries. Wait a minute, then try again."
-    private static let notAPerson = "We could not confirm you are a person. Try again."
-    private static let network = "We could not reach BetterGuests. Check your connection and try again."
-    private static let fallback = "Something went wrong on our end. Try again in a moment."
+    private static let notAPerson = "Human check failed. Try again."
+    private static let network = "Check your connection and try again."
+    private static let fallback = "Something went wrong. Try again."
 
     private static let byCode: [String: String] = [
         "form_code_incorrect": wrongCode,
         "verification_failed": wrongCode,
-        "verification_expired": "That code has expired. Send a new one.",
+        "verification_expired": "Code expired. Send a new one.",
         "too_many_requests": tooManyTries,
         "rate_limit_exceeded": tooManyTries,
         "network_error": network,
-        "form_param_format_invalid": "That does not look right. Check it and try again.",
-        "form_identifier_exists": "That is already in use. Try signing in again.",
+        "form_param_format_invalid": "Check it and try again.",
+        "form_identifier_exists": "Already in use. Try signing in.",
         "captcha_invalid": notAPerson,
         "captcha_failed": notAPerson,
         "captcha_unavailable": notAPerson,
         "identifier_not_supported": unsupportedIdentifier,
-        "oauth_failed": "That did not work. Try again, or use your email.",
-        "external_account_not_found": "We could not set up an account with that login. Try your email.",
-        "external_account_exists": "That login is already linked to an account. Try signing in again.",
+        "oauth_failed": "Sign-in failed. Try again or use your email.",
+        "external_account_not_found": "No account for that login. Try your email.",
+        "external_account_exists": "Login already linked. Try signing in.",
     ]
 
     static func describe(_ error: any Error) -> String {

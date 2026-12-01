@@ -36,7 +36,7 @@ struct TripListSkeleton: View {
 
     private var row: some View {
         HStack(spacing: 18) {
-            BGSkeleton(width: 112, height: 112, radius: 14)
+            BGSkeleton(width: 112, height: 112, radius: 8)
             VStack(alignment: .leading, spacing: 3) {
                 SkeletonText(width: 160, line: 22)
                 SkeletonText(width: 112, line: 18)
@@ -46,7 +46,7 @@ struct TripListSkeleton: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
-        .liftedCard()
+        .liftedCard(radius: BGRadius.chip)
     }
 }
 
@@ -60,7 +60,7 @@ struct ConversationListSkeleton: View {
 
     private var row: some View {
         HStack(spacing: 14) {
-            BGSkeleton(width: 52, height: 52, radius: 14)
+            BGSkeleton(width: 52, height: 52, radius: 8)
                 .frame(width: 60, height: 60, alignment: .topLeading)
             VStack(alignment: .leading, spacing: 2) {
                 SkeletonText(width: 130, line: 20)
@@ -72,7 +72,7 @@ struct ConversationListSkeleton: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(BGColor.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(BGColor.card, in: RoundedRectangle(cornerRadius: BGRadius.chip, style: .continuous))
     }
 }
 
@@ -100,7 +100,7 @@ struct HostingSkeleton: View {
             VStack(alignment: .leading, spacing: 10) {
                 strip(count: 5, spacing: 12) {
                     VStack(spacing: 6) {
-                        BGSkeleton(width: 76, height: 76, radius: 22)
+                        BGSkeleton(width: 76, height: 76, radius: BGRadius.card)
                         SkeletonText(width: 56, line: 15)
                     }
                     .frame(width: 80)
@@ -119,7 +119,7 @@ struct HostingSkeleton: View {
                 }
                 .padding(BGSpace.control)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .liftedCard(radius: 18)
+                .liftedCard(radius: BGRadius.card)
             }
         }
         .loadingGroup("Loading hosting")
@@ -214,7 +214,7 @@ struct BookingRequestsSkeleton: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            BGShadow.rest(RoundedRectangle(cornerRadius: BGRadius.actionCard, style: .continuous).fill(BGColor.card))
+            BGShadow.rest(RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous).fill(BGColor.card))
         }
     }
 

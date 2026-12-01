@@ -5,6 +5,7 @@ struct TripsView: View {
     let api: MemberAPI
     let listing: (String) -> Listing?
     let open: (Booking) -> Void
+    let review: (String) -> Void
     let explore: () -> Void
 
     @State private var bookings = Loadable<[Booking]>.loading
@@ -12,6 +13,8 @@ struct TripsView: View {
     @State private var showsCancelled = LaunchOptions.flag("cancelled")
     @State private var picked: Booking?
     @State private var fetched: [String: Listing] = [:]
+    @State private var pending: [PendingReview] = []
+    @Environment(RealtimeClient.self) private var realtime
     @State private var detent = LaunchOptions.string("sheet").flatMap(TripSheetDetent.init(rawValue:)) ?? .half
 
     var body: some View {
@@ -49,6 +52,11 @@ struct TripsView: View {
             }
         }
         .task { await load() }
+        .task {
+            for await event in realtime.events(api) where event == .booking || event == .other("notification") {
+                await load()
+            }
+        }
     }
 
     private var spots: [TripSpot] {
@@ -68,14 +76,44 @@ struct TripsView: View {
         case .loading:
             TripListSkeleton()
         case .failed:
-            EmptyPanel(image: "camp-lantern.webp", title: "We could not load your trips", message: "Check your connection and try again.", actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "Trips didn’t load", message: "Check your connection.", actionLabel: "Try again") {
                 Task { await load() }
             }
         case .ready(let all):
             let grouped = TripGroups(all)
+            if !pending.isEmpty { reviewNudges }
             groups(grouped)
             if !grouped.cancelled.isEmpty { cancelledSection(grouped.cancelled) }
         }
+    }
+
+    private var reviewNudges: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 14) {
+                ForEach(pending) { item in
+                    Button { review(item.bookingId) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.title).font(BGFont.sans(15, weight: .semibold))
+                            if let detail = item.detail {
+                                Text(detail).font(BGFont.sans(14))
+                            }
+                        }
+                        .foregroundStyle(BGColor.sandInk)
+                        .multilineTextAlignment(.leading)
+                        .padding(18)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(BGColor.sand, in: RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
+                    }
+                    .buttonStyle(BGPressStyle())
+                    .containerRelativeFrame(.horizontal) { width, _ in min(300, width * 0.82) }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, -16)
+        .accessibilityLabel(Text("Reviews to write"))
     }
 
     @ViewBuilder
@@ -85,7 +123,6 @@ struct TripsView: View {
                 EmptyPanel(
                     image: "leather-suitcase.png",
                     title: "No upcoming trips",
-                    message: "When you book a stay, your dates, door code and host live here.",
                     actionLabel: "Find a stay",
                     action: explore
                 )
@@ -94,11 +131,7 @@ struct TripsView: View {
                 if !groups.upcoming.isEmpty { section(nil, groups.upcoming) }
             }
         } else if groups.past.isEmpty {
-            EmptyPanel(
-                image: "leather-suitcase.png",
-                title: "No past trips",
-                message: "Stays you have finished will be listed here."
-            )
+            EmptyPanel(image: "leather-suitcase.png", title: "No past trips")
         } else {
             section(nil, groups.past)
         }
@@ -136,7 +169,7 @@ struct TripsView: View {
                 .foregroundStyle(BGColor.ink)
                 .padding(.horizontal, 20)
                 .frame(minHeight: 64)
-                .background(BGColor.sunken, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(BGColor.sunken, in: RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
             }
             .buttonStyle(BGPressStyle())
         }
@@ -186,7 +219,7 @@ struct TripsView: View {
                 CoverThumb(url: place(trip.listingId)?.cardPhotoURLs.first, side: 112)
                     .opacity(isOff ? 0.55 : 1)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(BGColor.onPrimary, lineWidth: 3)
                     }
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 6)
@@ -211,7 +244,7 @@ struct TripsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
-            .liftedCard()
+            .liftedCard(radius: BGRadius.chip)
         }
         .buttonStyle(BGPressStyle())
         .accessibilityElement(children: .combine)
@@ -219,10 +252,14 @@ struct TripsView: View {
 
     private func load() async {
         do {
+            async let waiting = api.pendingReviews()
             let found = try await api.bookings()
+            pending = (try? await waiting) ?? []
             bookings = .ready(found)
             await fetchMissingListings(for: found)
+        } catch is CancellationError {
         } catch {
+            if case .ready = bookings { return }
             bookings = .failed
         }
     }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ExploreView: View {
     @Bindable var model: ExploreModel
+    var openMap: (String) -> Void = { _ in }
     let open: (Listing) -> Void
 
     @State private var showsSearch = LaunchOptions.flag("search")
@@ -14,9 +15,12 @@ struct ExploreView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                hero
+                if !model.showsResults { hero }
                 VStack(spacing: 36) { results }
                     .padding(.horizontal, Self.gutter)
+                if !model.showsResults {
+                    HomeTrustCards()
+                }
                 if model.usesFixtures {
                     Text("Sample stays for development")
                         .font(BGFont.sans(13))
@@ -26,8 +30,12 @@ struct ExploreView: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
+        .defaultScrollAnchor(LaunchOptions.string("homescroll").flatMap(Double.init).map { UnitPoint(x: 0, y: $0) })
         .refreshable { await model.load() }
-        .ignoresSafeArea(edges: .top)
+        .ignoresSafeArea(edges: model.showsResults ? [] : .top)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.showsResults { compactHeader }
+        }
         .sheet(isPresented: $showsSearch) {
             SearchSheet(model: model)
         }
@@ -35,6 +43,21 @@ struct ExploreView: View {
             FiltersSheet(model: model)
         }
         .signInNotice(isPresented: $asksSignIn)
+    }
+
+    private var searchRow: some View {
+        HStack(spacing: 10) {
+            searchPill
+            if model.showsResults { filterButton }
+        }
+        .padding(.horizontal, Self.gutter)
+    }
+
+    private var compactHeader: some View {
+        searchRow
+            .padding(.vertical, 10)
+            .background(BGColor.ground.ignoresSafeArea(edges: .top))
+            .overlay(alignment: .bottom) { BGColor.hairline.frame(height: 1) }
     }
 
     private var hero: some View {
@@ -45,6 +68,7 @@ struct ExploreView: View {
                     .resizable()
                     .scaledToFill()
             }
+            .overlay { HeroVideo() }
             .overlay {
                 LinearGradient(
                     colors: [.black.opacity(0.65), .black.opacity(0.25), .black.opacity(0.55)],
@@ -63,14 +87,7 @@ struct ExploreView: View {
                     .padding(.top, 56)
                     .accessibilityAddTraits(.isHeader)
             }
-            .overlay(alignment: .top) {
-                HStack(spacing: 10) {
-                    searchPill
-                    if model.showsResults { filterButton }
-                }
-                .padding(.horizontal, Self.gutter)
-                .padding(.top, 68)
-            }
+            .overlay(alignment: .top) { searchRow.padding(.top, 68) }
     }
 
     private var searchPill: some View {
@@ -86,6 +103,7 @@ struct ExploreView: View {
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(.white, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.black.opacity(0.1), lineWidth: 1))
             .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
         }
         .buttonStyle(BGPressStyle())
@@ -119,8 +137,7 @@ struct ExploreView: View {
     private var searchSummary: String {
         guard model.isSearching else { return "Start your search" }
         let place = model.query.isEmpty ? "Anywhere" : model.query
-        let flex = model.flex == .exact ? "" : " (\(model.flex.label))"
-        let dates = model.dates.start == nil ? "" : model.dates.summary + flex
+        let dates = model.when.text
         let people = model.guests > 0 ? " · \(model.guests) \(model.guests == 1 ? "guest" : "guests")" : ""
         let when = dates.isEmpty ? "" : " · \(dates)"
         return place + when + people
@@ -133,16 +150,11 @@ struct ExploreView: View {
             BGRowSkeleton(gutter: Self.gutter)
             BGRowSkeleton(gutter: Self.gutter)
         case .failed(let message):
-            EmptyPanel(image: "camp-lantern.webp", title: "Stays did not load", message: message, actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "Stays didn’t load", message: message, actionLabel: "Try again") {
                 Task { await model.load() }
             }
         case .ready(let listings) where listings.isEmpty:
-            EmptyPanel(
-                image: "house.webp",
-                title: "No stays yet",
-                message: "There are no listings to show right now. Check back soon.",
-                actionLabel: "Check again"
-            ) {
+            EmptyPanel(image: "house.webp", title: "No stays yet", actionLabel: "Check again") {
                 Task { await model.load() }
             }
         case .ready(let listings):
@@ -155,7 +167,7 @@ struct ExploreView: View {
     }
 
     private func row(_ group: RegionGroup) -> some View {
-        BGStayRow(group.title, gutter: Self.gutter, onSeeAll: { model.query = group.name }) {
+        BGStayRow(group.title, gutter: Self.gutter, onSeeAll: { openMap(group.name) }) {
             ForEach(group.listings) { listing in
                 BGStayTile(
                     title: listing.title,
@@ -180,10 +192,11 @@ struct ExploreView: View {
                 .font(BGFont.sans(19, weight: .medium))
                 .foregroundStyle(BGColor.ink)
             Spacer()
+            BGButton("Map", variant: .secondary, size: .sm, systemImage: "map") { openMap("") }
             BGButton("Clear", variant: .ghost, size: .sm) { model.clearSearch() }
         }
         if matches.isEmpty {
-            EmptyPanel(image: "house.webp", title: "No stays match", message: "Try another place or loosen your filters.", actionLabel: "Clear search") {
+            EmptyPanel(image: "house.webp", title: "No stays match", actionLabel: "Clear search") {
                 model.clearSearch()
             }
         } else {

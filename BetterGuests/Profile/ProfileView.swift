@@ -27,7 +27,7 @@ struct ProfileView: View {
                         user: user,
                         isVerified: profile?.verified == true,
                         stats: stats,
-                        changePhoto: { stub = "Changing your photo is not in the app yet." }
+                        changePhoto: { stub = "Changing your photo is not in the app yet" }
                     )
                     if loadFailed { retry }
                     about
@@ -96,7 +96,7 @@ struct ProfileView: View {
 
     private var retry: some View {
         VStack(alignment: .leading, spacing: 8) {
-            BGBanner(.error, message: "We could not load your profile.")
+            BGBanner(.error, message: "Profile didn’t load.")
             BGButton("Try again", variant: .secondary, size: .md) {
                 Task { await load() }
             }
@@ -158,7 +158,7 @@ struct ProfileView: View {
         if profile == nil {
             if !loadFailed { ReviewListSkeleton() }
         } else if all.isEmpty {
-            EmptyPanel(image: "guests.png", title: "No reviews yet", message: "Reviews from your hosts will show up here.")
+            EmptyPanel(image: "guests.png", title: "No reviews yet")
         } else {
             VStack(alignment: .leading, spacing: BGSpace.card) {
                 ForEach(all) { review in
@@ -186,8 +186,8 @@ struct ProfileView: View {
     private var listings: some View {
         let owned = (profile?.listingIds ?? []).compactMap(listing)
         if owned.isEmpty {
-            EmptyPanel(image: "house.webp", title: "No listings yet", message: "Places you list will show up here.", actionLabel: "List your place") {
-                stub = "Listing a place is not in the app yet."
+            EmptyPanel(image: "house.webp", title: "No listings yet", actionLabel: "List your place") {
+                stub = "Listing a place is not in the app yet"
             }
         } else {
             ScrollView(.horizontal) {
@@ -205,8 +205,8 @@ struct ProfileView: View {
 
     private var account: some View {
         VStack(spacing: 0) {
-            BGRow("Wishlists", sub: "Saved stays are on the website for now", action: {
-                stub = "Wishlists are not in the app yet. You can find them on the website."
+            BGRow("Wishlists", action: {
+                stub = "Wishlists are on the website"
             }) {
                 Image(systemName: "bookmark")
             }
@@ -215,6 +215,7 @@ struct ProfileView: View {
                 Image(systemName: "square.grid.2x2")
             }
             #endif
+            HelpLinks()
             BGRow("Sign out", action: signOut) {
                 Image(systemName: "rectangle.portrait.and.arrow.right")
             }

@@ -4,7 +4,7 @@ import SwiftUI
 struct EmptyPanel: View {
     let image: String
     let title: String
-    let message: String
+    var message: String?
     var actionLabel: String?
     var action: () -> Void = {}
 
@@ -18,9 +18,11 @@ struct EmptyPanel: View {
             Text(title)
                 .font(BGFont.sans(19, weight: .medium))
                 .foregroundStyle(BGColor.ink)
-            Text(message)
-                .font(BGFont.sans(15))
-                .foregroundStyle(BGColor.ink2)
+            if let message {
+                Text(message)
+                    .font(BGFont.sans(15))
+                    .foregroundStyle(BGColor.ink2)
+            }
             if let actionLabel {
                 BGButton(LocalizedStringKey(actionLabel), variant: .secondary, size: .md, action: action)
                     .padding(.top, 6)
@@ -36,7 +38,6 @@ struct EmptyPanel: View {
 struct SignInGate: View {
     let image: String
     let title: String
-    let message: String
 
     @State private var explains = false
     @Environment(SessionStore.self) private var session
@@ -44,7 +45,7 @@ struct SignInGate: View {
     var body: some View {
         VStack(spacing: BGSpace.control) {
             Spacer()
-            EmptyPanel(image: image, title: title, message: message, actionLabel: "Log in or sign up") {
+            EmptyPanel(image: image, title: title, actionLabel: "Log in or sign up") {
                 if ClerkSetup.isEnabled {
                     session.requestSignIn()
                 } else {
@@ -79,12 +80,10 @@ struct PageHeading: View {
 extension View {
     func stubNotice(_ message: Binding<String?>) -> some View {
         alert(
-            "Not in the app yet",
+            Text(message.wrappedValue ?? ""),
             isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })
         ) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text(message.wrappedValue ?? "")
         }
     }
 
@@ -97,7 +96,7 @@ extension View {
         }
     }
 
-    func liftedCard(radius: CGFloat = 22) -> some View {
+    func liftedCard(radius: CGFloat = BGRadius.card) -> some View {
         background(BGColor.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
             .shadow(color: .black.opacity(0.1), radius: 16, y: 12)
@@ -107,7 +106,7 @@ extension View {
 struct CoverThumb: View {
     let url: URL?
     let side: CGFloat
-    var radius: CGFloat = 14
+    var radius: CGFloat = 8
 
     var body: some View {
         BGColor.sunken

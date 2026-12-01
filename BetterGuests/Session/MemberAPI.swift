@@ -20,7 +20,8 @@ struct MemberAPI: Sendable {
     func messages(conversationID: String, before: String? = nil) async throws -> MessagePage {
         if client.usesFixtures {
             let threads = try await get("", fixture: "fixture-messages", as: [String: MessagePage].self)
-            return threads[conversationID] ?? MessagePage(messages: [], hasMore: false)
+            let key = before == nil ? conversationID : "\(conversationID):earlier"
+            return threads[key] ?? MessagePage(messages: [], hasMore: false)
         }
         return try await get(
             "api/v1/conversations/\(conversationID)/messages",

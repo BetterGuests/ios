@@ -7,10 +7,15 @@ struct RootView: View {
     @State private var explore = ExploreModel(client: .configured)
     @State private var session = SessionStore(client: .configured)
     @State private var stub: String?
+    @State private var reservation: Booking?
 
     @State private var hosting = HostingModel()
     @State private var profilePhoto: UIImage?
+    @State private var realtime = RealtimeClient()
+    @State private var cashBackWin: CashBackWin?
+    @State private var shownWins: Set<String> = []
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     private var isHosting: Bool {
         session.user != nil && (hosting.hasListings || LaunchOptions.flag("hosting"))
@@ -33,7 +38,29 @@ struct RootView: View {
             }
         }
         .tint(BGColor.ink)
+        .sheet(item: $reservation) { reservationSheet($0) }
+        .overlay {
+            if let win = cashBackWin {
+                CashBackCelebrationView(
+                    win: win,
+                    close: { closeCashBack(win) },
+                    readReview: {
+                        closeCashBack(win)
+                        push(.review(win.bookingID))
+                    }
+                )
+            }
+        }
+        .task(id: session.user) { await watchForCashBack() }
         .environment(session)
+        .environment(realtime)
+        .onChange(of: scenePhase) {
+            switch scenePhase {
+            case .background: realtime.suspend()
+            case .active: realtime.resume()
+            default: break
+            }
+        }
         .stubNotice($stub)
         .sheet(isPresented: $session.presentsAuth) {
             AuthSheet().environment(session)
@@ -52,7 +79,12 @@ struct RootView: View {
         }
         .onChange(of: session.user) {
             if session.user == nil {
+                cashBackWin = nil
+                shownWins = []
+                realtime.reset()
+                MessageDrafts.clear()
                 paths = [:]
+                reservation = nil
                 if selection == .hosting { selection = .profile }
             }
         }
@@ -89,43 +121,58 @@ struct RootView: View {
     }
 
     private func push(_ route: Route) {
+        reservation = nil
         paths[selection, default: []].append(route)
+    }
+
+    private func reservationSheet(_ booking: Booking) -> some View {
+        ReservationView(
+            booking: booking,
+            api: api,
+            message: { await openThread(bookingID: booking.id) },
+            onAnswered: answered,
+            review: { push(.review($0)) }
+        )
+        .presentationDragIndicator(.visible)
+        .presentationBackground(BGColor.ground)
+        .presentationCornerRadius(BGRadius.sheet)
     }
 
     @ViewBuilder
     private func tabContent(_ tab: AppTab) -> some View {
         switch tab {
         case .explore:
-            ExploreView(model: explore) { push(.listing($0)) }
+            ExploreView(model: explore, openMap: { push(.map($0)) }) { push(.listing($0)) }
         case .trips:
             if session.user != nil {
                 TripsView(
                     api: api,
                     listing: { explore.listing(id: $0) },
                     open: { push(.trip($0)) },
+                    review: { push(.review($0)) },
                     explore: { selection = .explore }
                 )
             } else {
-                SignInGate(image: "leather-suitcase.png", title: "Sign in to view your trips", message: "Your dates, door codes and hosts live here.")
+                SignInGate(image: "leather-suitcase.png", title: "Sign in to view your trips")
             }
         case .messages:
             if session.user != nil {
                 MessagesView(api: api, cover: cover, open: { push(.thread($0)) }, explore: { selection = .explore })
             } else {
-                SignInGate(image: "guests.png", title: "Sign in to see your messages", message: "Conversations with your hosts and guests live here.")
+                SignInGate(image: "guests.png", title: "Sign in to view your messages")
             }
         case .hosting:
             if session.user != nil {
                 HostingView(
                     model: hosting,
                     cover: cover,
-                    openReservation: { push(.reservation($0)) },
+                    openReservation: { reservation = $0 },
                     openRequests: { push(.bookingRequests) },
                     openListing: openOwnListing,
                     reload: { Task { await hosting.load(api: api, signedIn: true) } }
                 )
             } else {
-                SignInGate(image: "guests.png", title: "Sign in to host", message: "Requests, reservations and listings live here.")
+                SignInGate(image: "guests.png", title: "Sign in to manage your hosting")
             }
         case .profile:
             if let user = session.user {
@@ -137,7 +184,15 @@ struct RootView: View {
                     signOut: { session.signOut() }
                 )
             } else {
-                SignInGate(image: "guests.png", title: "Sign in to see your profile", message: "Your account, wishlists and reviews live here.")
+                ScrollView {
+                    VStack(spacing: BGSpace.card) {
+                        SignInGate(image: "guests.png", title: "Sign in to view your profile")
+                            .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+                        HelpLinks()
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, BGSpace.card)
+                    }
+                }
             }
         }
     }
@@ -146,33 +201,41 @@ struct RootView: View {
     private func destination(_ route: Route) -> some View {
         switch route {
         case .listing(let listing):
-            ListingView(listing: listing, client: .configured, dates: explore.dates, guests: explore.party)
-                .toolbar(.hidden, for: .tabBar)
+            ListingView(
+                listing: listing,
+                client: .configured,
+                dates: explore.dates,
+                guests: explore.party,
+                messageHost: hosting.owns(listing.id) ? nil : { await messageHost(listingID: listing.id) }
+            )
+            .toolbar(.hidden, for: .tabBar)
         case .trip(let booking):
             TripDetailView(
                 booking: booking,
                 api: api,
                 listing: explore.listing(id: booking.listingId),
-                showListing: { push(.listing($0)) },
-                message: { Task { await openThread(listingID: booking.listingId) } }
+                actions: TripActions(
+                    showListing: { push(.listing($0)) },
+                    message: { await messageAbout(booking) },
+                    checkout: { push(.checkout($0, $1)) },
+                    review: { push(.review($0)) }
+                )
             )
-            .background(BGColor.ground)
-        case .reservation(let booking):
-            ReservationView(
-                booking: booking,
-                api: api,
-                message: { await openThread(bookingID: booking.id) },
-                onAnswered: answered
-            )
-            .background(BGColor.ground)
+        case .checkout(let booking, let entry):
+            CheckoutView(bookingID: booking.id, api: api, entry: entry)
+                .toolbar(.hidden, for: .tabBar)
+        case .review(let bookingID):
+            ReviewView(bookingID: bookingID, api: api)
         case .bookingRequests:
             BookingRequestsView(
                 api: api,
-                open: { push(.reservation($0)) },
+                open: { reservation = $0 },
                 message: { await openThread(bookingID: $0.id) },
                 onAnswered: answered
             )
             .background(BGColor.ground)
+        case .map(let place):
+            MapSearchView(client: .configured, seed: explore, place: place) { push(.listing($0)) }
         case .hostListings:
             HostListingsView(model: hosting, cover: cover, open: openOwnListing)
                 .background(BGColor.ground)
@@ -182,7 +245,15 @@ struct RootView: View {
                 api: api,
                 cover: cover(conversation.listingId),
                 openStay: { Task { await openStay(of: conversation) } },
-                viewStay: { bookingID in Task { await openTrip(id: bookingID) } }
+                viewStay: { bookingID in
+                    Task {
+                        if conversation.role == "host" {
+                            await openReservation(id: bookingID)
+                        } else {
+                            await openTrip(id: bookingID)
+                        }
+                    }
+                }
             )
             .toolbar(.hidden, for: .tabBar)
         }
@@ -196,7 +267,7 @@ struct RootView: View {
         if let match = explore.listing(id: id) {
             push(.listing(match))
         } else {
-            stub = "Editing a listing is not in the app yet."
+            stub = "Editing a listing is not in the app yet"
         }
     }
 
@@ -204,11 +275,51 @@ struct RootView: View {
         explore.listing(id: listingID)?.cardPhotoURLs.first
     }
 
-    private func openThread(listingID: String) async {
-        if let match = try? await api.conversations().first(where: { $0.listingId == listingID }) {
-            push(.thread(match))
+    private func messageHost(listingID: String) async {
+        do {
+            push(.thread(try await api.openConversation(listingID: listingID)))
+        } catch {
+            BGErrorToast.show(APIError.reason(for: error))
+        }
+    }
+
+    private func messageAbout(_ booking: Booking) async {
+        do {
+            push(.thread(try await api.openConversation(bookingID: booking.id)))
+        } catch {
+            BGErrorToast.show(APIError.reason(for: error))
+        }
+    }
+
+    private func checkForCashBack() async {
+        guard session.user != nil, let items = try? await api.notifications() else { return }
+        if cashBackWin == nil {
+            cashBackWin = CashBackWin.pick(items, shown: shownWins)
+            if let cashBackWin { shownWins.insert(cashBackWin.id) }
+        }
+    }
+
+    private func watchForCashBack() async {
+        guard session.user != nil else { return }
+        let api = api
+        let events = realtime.events(api)
+        await checkForCashBack()
+        for await event in events where event == .ready || event == .other("notification") {
+            await checkForCashBack()
+        }
+    }
+
+    private func closeCashBack(_ win: CashBackWin) {
+        cashBackWin = nil
+        let api = api
+        Task { try? await api.markNotificationRead(id: win.id) }
+    }
+
+    private func openReservation(id: String) async {
+        if let match = try? await api.hostBookings().first(where: { $0.id == id }) {
+            reservation = match
         } else {
-            stub = "Starting a conversation is not connected yet."
+            BGErrorToast.show("This reservation could not be opened.")
         }
     }
 
@@ -226,11 +337,7 @@ struct RootView: View {
 
     private func openStay(of conversation: Conversation) async {
         if conversation.role == "host", let bookingID = conversation.stay?.bookingId {
-            if let match = try? await api.hostBookings().first(where: { $0.id == bookingID }) {
-                push(.reservation(match))
-            } else {
-                BGErrorToast.show("This reservation could not be opened.")
-            }
+            await openReservation(id: bookingID)
         } else if let match = explore.listing(id: conversation.listingId) {
             push(.listing(match))
         } else {
@@ -241,6 +348,8 @@ struct RootView: View {
     private func openTrip(id: String) async {
         if let match = try? await api.bookings().first(where: { $0.id == id }) {
             push(.trip(match))
+        } else {
+            BGErrorToast.show("This trip could not be opened.")
         }
     }
 
@@ -249,12 +358,20 @@ struct RootView: View {
             paths[selection] = [.listing(match)]
         }
         if let id = LaunchOptions.string("trip") { await openTrip(id: id) }
+        for (key, entry) in [("checkout", CheckoutEntry.checkout), ("photos", .photos)] {
+            if let id = LaunchOptions.string(key),
+               let match = try? await api.bookings().first(where: { $0.id == id }) {
+                paths[selection] = [.checkout(match, entry)]
+            }
+        }
+        if let id = LaunchOptions.string("review") { paths[selection] = [.review(id)] }
         if let id = LaunchOptions.string("reservation"),
            let match = try? await api.hostBookings().first(where: { $0.id == id }) {
-            paths[selection] = [.reservation(match)]
+            reservation = match
         }
         if LaunchOptions.flag("hostlistings") { paths[selection] = [.hostListings] }
         if LaunchOptions.flag("requests") { paths[selection] = [.bookingRequests] }
+        if let place = LaunchOptions.string("map") { paths[selection] = [.map(place == "YES" ? "" : place)] }
         if let id = LaunchOptions.string("thread"),
            let match = try? await api.conversations().first(where: { $0.id == id }) {
             paths[selection] = [.thread(match)]

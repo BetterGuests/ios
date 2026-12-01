@@ -70,11 +70,11 @@ final class HostingTests: XCTestCase {
         )
         XCTAssertEqual(
             RequestAnswer.Refusal(guest: "Jordan", error: APIError.offline),
-            .message("We could not update Jordan’s request. You seem to be offline. Try again.")
+            .message("We could not update Jordan’s request. You are offline. Try again.")
         )
         XCTAssertEqual(
             RequestAnswer.Refusal(guest: "Jordan", error: APIError(APIFailure(status: 502, body: Data(#"{"error":"x"}"#.utf8)))),
-            .message("We could not update Jordan’s request. Something broke on our side. Try again.")
+            .message("We could not update Jordan’s request. Something went wrong. Try again.")
         )
     }
 

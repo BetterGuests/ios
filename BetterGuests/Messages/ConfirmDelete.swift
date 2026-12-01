@@ -5,6 +5,9 @@ struct ConfirmDelete: View {
     let title: String
     let message: String
     var isBusy = false
+    var confirmLabel = "Delete"
+    var busyLabel = "Deleting…"
+    var cancelLabel = "Cancel"
     let onCancel: () -> Void
     let onConfirm: () -> Void
 
@@ -30,9 +33,9 @@ struct ConfirmDelete: View {
                     .foregroundStyle(BGColor.ink2)
                 HStack(spacing: 10) {
                     Spacer()
-                    BGButton("Cancel", variant: .deny, size: .md, action: onCancel)
+                    BGButton(LocalizedStringKey(cancelLabel), variant: .deny, size: .md, action: onCancel)
                         .disabled(isBusy)
-                    BGButton(isBusy ? "Deleting…" : "Delete", variant: .dangerSoft, size: .md, action: onConfirm)
+                    BGButton(LocalizedStringKey(isBusy ? busyLabel : confirmLabel), variant: .dangerSoft, size: .md, action: onConfirm)
                         .disabled(isBusy)
                 }
                 .padding(.top, 4)

@@ -105,17 +105,11 @@ private struct SignInNotice: ViewModifier {
             .alert(title, isPresented: $showsAlert) {
                 Button("OK", role: .cancel) { isPresented = false }
             } message: {
-                Text(message)
+                Text("Use the website for now.")
             }
     }
 
     private var title: String {
         session.user == nil ? "Sign in is not set up in this build" : "Not in the app yet"
-    }
-
-    private var message: String {
-        session.user == nil
-            ? "Saving, booking and messaging need an account. Use the website for now."
-            : "Saving, booking and messaging are not connected yet. Use the website for now."
     }
 }

@@ -87,6 +87,8 @@ final class HostingModel {
 
     var hasListings: Bool { !listings.isEmpty }
 
+    func owns(_ listingID: String) -> Bool { listings.contains { $0.id == listingID } }
+
     var requests: [Booking] {
         bookings.filter { $0.status == .requested }.sorted { $0.startsOn < $1.startsOn }
     }

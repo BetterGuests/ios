@@ -125,16 +125,25 @@ struct TripStay: Decodable {
     }
 
     let bookingId: String
-    let phase: String
+    var role: String? = nil
+    var phase: String
     let checkInAt: String
     let checkOutAt: String
     let arrivalOpensAt: String
     let checkOutOpensAt: String?
     let timeZone: String
-    let canCheckIn: Bool
-    let canCheckOut: Bool
+    var canCheckIn: Bool
+    var canCheckOut: Bool
     let arrival: Arrival?
     let address: Address?
+
+    func moved(_ step: StayMove) -> TripStay {
+        var copy = self
+        copy.phase = step == .checkIn ? "checked_in" : "checked_out"
+        copy.canCheckIn = false
+        copy.canCheckOut = step == .checkIn
+        return copy
+    }
 }
 
 enum StayPayload: Decodable {

@@ -111,6 +111,21 @@ struct APIClient: Sendable {
         _ = try await perform(method, path, body: body, token: token)
     }
 
+    func upload(_ data: Data, to url: URL, contentType: String) async throws {
+        var request = URLRequest(url: url)
+        request.httpMethod = HTTPMethod.put.rawValue
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        let response: URLResponse
+        do {
+            (_, response) = try await urlSession.upload(for: request, from: data)
+        } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw APIError.offline
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw APIError(APIFailure(status: status)) }
+    }
+
     private func perform(
         _ method: HTTPMethod,
         _ path: String,
@@ -127,7 +142,7 @@ struct APIClient: Sendable {
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder.betterGuests.encode(body)
+            request.httpBody = try (body as? JSONBody)?.data ?? JSONEncoder.betterGuests.encode(body)
         }
         let data: Data
         let response: URLResponse
@@ -148,6 +163,16 @@ struct APIClient: Sendable {
         } catch {
             throw APIError.unreadableResponse
         }
+    }
+}
+
+struct JSONBody: Encodable, Sendable {
+    let data: Data
+
+    func encode(to encoder: any Encoder) throws {
+        throw EncodingError.invalidValue(
+            data, .init(codingPath: encoder.codingPath, debugDescription: "send the prepared bytes")
+        )
     }
 }
 

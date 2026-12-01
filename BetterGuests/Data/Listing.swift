@@ -26,6 +26,7 @@ struct Listing: Decodable, Identifiable, Hashable {
         let url: String?
         let cardUrl: String?
         let position: Int?
+        let altText: String?
     }
 
     struct Rule: Decodable, Hashable {
@@ -61,6 +62,7 @@ struct Listing: Decodable, Identifiable, Hashable {
     let amenities: [String]?
     let photos: [Photo]?
     let rules: [Rule]?
+    let rulesSet: Bool?
     let cashBack: [CashBack]?
     let createdAt: String?
     let publishedAt: String?
@@ -75,9 +77,19 @@ struct ListingReviews: Decodable, Equatable {
         let createdAt: String?
     }
 
+    struct CategoryScores: Decodable, Equatable {
+        let value: Double?
+        let cleanliness: Double?
+        let accuracy: Double?
+        let checkIn: Double?
+        let communication: Double?
+        let location: Double?
+    }
+
     let count: Int
     let average: Double?
     let reviews: [Review]?
+    var categories: CategoryScores?
 
     static let empty = ListingReviews(count: 0, average: 0, reviews: [])
 }

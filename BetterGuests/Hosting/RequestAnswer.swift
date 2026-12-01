@@ -2,7 +2,7 @@ import Foundation
 
 enum RequestAnswer {
     static let maximumReason = 500
-    static let messagesDidNotOpen = "We could not open your messages. Try again."
+    static let messagesDidNotOpen = "Messages did not open. Try again."
 
     enum Refusal: Equatable {
         case needsID
@@ -20,7 +20,7 @@ enum RequestAnswer {
     static func notice(_ verdict: Verdict, guest: String) -> String {
         switch verdict {
         case .approve: "Approved. \(guest) can pay now."
-        case .deny: "Denied. \(guest) was told and your dates are free again."
+        case .deny: "Request from \(guest) denied."
         }
     }
 
@@ -77,7 +77,7 @@ enum PhotoReview {
         case let status? where status < 500:
             return error.serverMessage.map(APIError.sentence) ?? fallback
         default:
-            return error == .offline ? "You seem to be offline. Try again." : fallback
+            return error == .offline ? "You are offline. Try again." : fallback
         }
     }
 }

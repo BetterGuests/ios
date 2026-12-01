@@ -61,6 +61,16 @@ enum Dates {
         return format(then, "MMMd", zone: .current)
     }
 
+    static func shortMoment(_ iso: String) -> String {
+        guard let date = instant(iso) else { return "" }
+        return format(date, "MMMdjmm", zone: .current)
+    }
+
+    static func longDay(_ iso: String) -> String {
+        guard let date = instant(iso) else { return "" }
+        return format(date, "MMMMd", zone: .current)
+    }
+
     static func monthDay(_ iso: String) -> String {
         guard let date = instant(iso) else { return "" }
         return format(date, "MMMd", zone: utc)

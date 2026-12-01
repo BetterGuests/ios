@@ -27,9 +27,11 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: BGSpace.control) {
                 VStack(alignment: .leading, spacing: 8) {
                     BGAvatar(name: remembered.firstName, url: remembered.avatarURL, size: .lg)
-                    Text(remembered.firstName.isEmpty ? "Welcome back" : "Welcome back, \(remembered.firstName)")
-                        .font(BGFont.sans(32, weight: .medium, relativeTo: .title))
-                        .tracking(-1.9)
+                    if !remembered.firstName.isEmpty {
+                        Text(remembered.firstName)
+                            .font(BGFont.sans(32, weight: .medium, relativeTo: .title))
+                            .tracking(-1.9)
+                    }
                     AuthLead(text: emphasized(remembered.maskedEmail))
                 }
                 BGButton("Log in", isLoading: model.busy == .identify, fullWidth: true) {
@@ -90,8 +92,8 @@ struct CodeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
             AuthLead(
-                text: Text("We sent a code to ") + emphasized(model.sentTo)
-                    + Text(". It expires in \(AuthModel.codeLifetimeMinutes) minutes.")
+                text: Text("Code sent to ") + emphasized(model.sentTo)
+                    + Text(". Expires in \(AuthModel.codeLifetimeMinutes) minutes.")
             )
 
             BGOtpInput(code: $model.code, length: AuthModel.codeLength, error: model.codeError) { entered in
@@ -104,7 +106,7 @@ struct CodeStep: View {
             }
 
             if model.busy == .verify {
-                AuthLead(text: Text("Checking your code…"))
+                AuthLead(text: Text("Checking code…"))
                     .frame(maxWidth: .infinity)
             }
         }
@@ -133,7 +135,6 @@ struct NameStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            AuthLead(text: Text("Your name shows on your booking request."))
             BGTextField("First name", text: $model.firstName)
                 .textContentType(.givenName)
             BGTextField("Last name", text: $model.lastName)

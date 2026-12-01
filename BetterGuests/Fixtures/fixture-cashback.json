@@ -1,0 +1,28 @@
+{
+ "b-now": {
+  "booking_id": "b-now", "verified": true, "can_earn": true, "earned_cents": 0, "expected_cents": 1666, "cap_cents": 15000,
+  "photos_open_at": "2026-11-30T07:00:00Z", "photos_close_at": "2026-12-04T18:00:00Z", "settles_at": "2026-12-06T18:00:00Z",
+  "bundles": [
+   {"key": "kitchen", "label": "Kitchen", "amount_cents": 5000, "status": "todo", "tasks": [
+    {"key": "run_dishwasher", "label": "Run the dishwasher", "hint": "Show the dishwasher running or loaded.", "status": "checking"},
+    {"key": "empty_fridge", "label": "Empty the fridge", "hint": "Open the door so the shelves show.", "status": "todo"},
+    {"key": "wipe_counters", "label": "Wipe the counters", "hint": "Get the whole counter in view.", "status": "todo"}]},
+   {"key": "beds_towels", "label": "Beds and towels", "amount_cents": 5000, "status": "todo", "tasks": [
+    {"key": "strip_beds", "label": "Strip the beds", "hint": "Sheets off and in a pile.", "status": "todo"},
+    {"key": "towels_in_hamper", "label": "Towels in the hamper", "hint": "Show the towels inside.", "status": "todo"}]}
+  ]
+ },
+ "b-past": {
+  "booking_id": "b-past", "verified": true, "can_earn": false, "earned_cents": 0, "expected_cents": 3333, "cap_cents": 15000,
+  "photos_open_at": "2026-09-07T07:00:00Z", "photos_close_at": "2026-09-08T18:00:00Z", "settles_at": "2026-09-10T18:00:00Z", "settlement_status": "awaiting_host",
+  "bundles": [
+   {"key": "kitchen", "label": "Kitchen", "amount_cents": 5000, "tasks": [
+    {"key": "run_dishwasher", "label": "Run the dishwasher", "status": "approved"},
+    {"key": "empty_fridge", "label": "Empty the fridge", "status": "checking"},
+    {"key": "wipe_counters", "label": "Wipe the counters", "status": "rejected", "note": "Crumbs are still on the counter."}]},
+   {"key": "beds_towels", "label": "Beds and towels", "amount_cents": 5000, "tasks": [
+    {"key": "strip_beds", "label": "Strip the beds", "status": "todo"},
+    {"key": "towels_in_hamper", "label": "Towels in the hamper", "status": "todo"}]}
+  ]
+ }
+}

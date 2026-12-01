@@ -8,7 +8,9 @@ struct PriceRange: View {
     private static let thumb: CGFloat = 28
     private static let chartHeight: CGFloat = 72
     private static let binCount = StayFilters.priceLimit / StayFilters.priceStep
-    private static let space = "priceTrack"
+
+    @State private var dragOrigin: Int?
+    let focus: FocusState<PriceBound?>.Binding
 
     var body: some View {
         VStack(spacing: BGSpace.control) {
@@ -19,11 +21,11 @@ struct PriceRange: View {
                 track
             }
             HStack(alignment: .bottom, spacing: BGSpace.control) {
-                PriceField(title: "Minimum", value: filters.minimumNightly, alignment: .leading) {
+                PriceField(bound: .minimum, value: filters.minimumNightly, alignment: .leading, focus: focus) {
                     filters.setMinimumNightly($0)
                 }
                 Spacer(minLength: 0)
-                PriceField(title: "Maximum", value: filters.maximumNightly, alignment: .trailing) {
+                PriceField(bound: .maximum, value: filters.maximumNightly, alignment: .trailing, focus: focus) {
                     filters.setMaximumNightly($0)
                 }
             }
@@ -72,7 +74,6 @@ struct PriceRange: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            .coordinateSpace(name: Self.space)
         }
         .frame(height: Self.thumb)
     }
@@ -91,12 +92,13 @@ struct PriceRange: View {
             .frame(width: Self.thumb, height: Self.thumb)
             .contentShape(Circle().inset(by: -8))
             .offset(x: offset)
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)).onChanged { drag in
-                    let share = (drag.location.x - Self.thumb / 2) / travel
-                    let steps = (share * CGFloat(Self.binCount)).rounded()
-                    set(Int(steps) * StayFilters.priceStep)
-                }
+            .sidewaysDrag(
+                onMove: { across in
+                    let origin = dragOrigin ?? value
+                    dragOrigin = origin
+                    set(StayFilters.price(from: origin, dragged: Double(across / travel)))
+                },
+                onEnd: { _ in dragOrigin = nil }
             )
             .accessibilityElement()
             .accessibilityLabel(label)
@@ -107,14 +109,23 @@ struct PriceRange: View {
     }
 }
 
+enum PriceBound: Hashable {
+    case minimum, maximum
+
+    var title: String { self == .minimum ? "Minimum" : "Maximum" }
+}
+
 private struct PriceField: View {
-    let title: String
+    let bound: PriceBound
     let value: Int
     let alignment: HorizontalAlignment
+    let focus: FocusState<PriceBound?>.Binding
     let commit: (Int) -> Void
 
     @State private var text = ""
-    @FocusState private var isFocused: Bool
+
+    private var title: String { bound.title }
+    private var isFocused: Bool { focus.wrappedValue == bound }
 
     var body: some View {
         VStack(alignment: alignment, spacing: 8) {
@@ -125,7 +136,7 @@ private struct PriceField: View {
                 Text("$").accessibilityHidden(true)
                 TextField(title, text: $text)
                     .keyboardType(.numberPad)
-                    .focused($isFocused)
+                    .focused(focus, equals: bound)
             }
             .font(BGFont.sans(16))
             .monospacedDigit()
@@ -134,7 +145,7 @@ private struct PriceField: View {
             .frame(maxWidth: 160)
             .overlay(Capsule().strokeBorder(isFocused ? BGColor.focus : BGColor.secondaryBorder, lineWidth: isFocused ? 2 : 1))
             .contentShape(Capsule())
-            .onTapGesture { isFocused = true }
+            .onTapGesture { focus.wrappedValue = bound }
         }
         .onChange(of: value, initial: true) {
             if !isFocused { text = String(value) }

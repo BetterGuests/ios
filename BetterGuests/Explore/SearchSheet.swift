@@ -7,28 +7,6 @@ enum SearchSection: String, CaseIterable {
     case guests = "who"
 
     var label: String { rawValue.capitalized }
-
-    var title: String {
-        switch self {
-        case .place: "Where?"
-        case .dates: "When’s your trip?"
-        case .guests: "Who’s coming?"
-        }
-    }
-}
-
-enum DateFlex: String, CaseIterable {
-    case exact, one, two, three, week
-
-    var label: String {
-        switch self {
-        case .exact: "Exact dates"
-        case .one: "± 1 day"
-        case .two: "± 2 days"
-        case .three: "± 3 days"
-        case .week: "± 7 days"
-        }
-    }
 }
 
 struct SearchSheet: View {
@@ -37,13 +15,12 @@ struct SearchSheet: View {
 
     @State private var section = LaunchOptions.string("section").flatMap(SearchSection.init(rawValue:)) ?? .place
     @State private var place = ""
-    @State private var dates = DateSelection()
-    @State private var flex = DateFlex.exact
+    @State private var when = SearchWhen()
     @State private var guests = GuestCounts()
 
     var body: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
-            SheetHeading(title: section.title)
+            SheetHeading(title: section.label)
             BGSegmented(
                 "Search sections",
                 options: SearchSection.allCases.map { BGSegmentOption($0, label: $0.label) },
@@ -54,8 +31,7 @@ struct SearchSheet: View {
             HStack {
                 BGButton("Clear all", variant: .ghost) {
                     place = ""
-                    dates = DateSelection()
-                    flex = .exact
+                    when = SearchWhen()
                     guests = GuestCounts()
                 }
                 Spacer()
@@ -69,8 +45,7 @@ struct SearchSheet: View {
         .presentationDragIndicator(.visible)
         .onAppear {
             place = model.query
-            dates = model.dates
-            flex = model.flex
+            when = model.when
             guests = model.party
         }
     }
@@ -83,29 +58,83 @@ struct SearchSheet: View {
                 .submitLabel(.search)
                 .onSubmit(apply)
         case .dates:
-            RangeCalendar(selection: $dates)
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(DateFlex.allCases, id: \.self) { option in
-                        BGButton(
-                            LocalizedStringKey(option.label),
-                            variant: flex == option ? .dark : .secondary,
-                            size: .sm
-                        ) { flex = option }
-                        .accessibilityAddTraits(flex == option ? .isSelected : [])
-                    }
-                }
+            BGSegmented(
+                "Date mode",
+                options: DateMode.allCases.map { BGSegmentOption($0, label: $0.label) },
+                selection: $when.mode
+            )
+            if when.mode == .dates {
+                RangeCalendar(selection: $when.dates)
+                chips(DateFlex.allCases, label: \.label, isOn: { when.flex == $0 }) { when.flex = $0 }
+            } else {
+                flexible
             }
-            .scrollIndicators(.hidden)
         case .guests:
             GuestStepper(guests: $guests)
         }
     }
 
+    private var flexible: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: BGSpace.control) {
+                blockTitle("Stay for a")
+                chips(StayLength.allCases, label: \.label, isOn: { when.length == $0 }) { when.length = $0 }
+                blockTitle("Go any time in")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                    ForEach(MonthTile.upcoming()) { tile in monthTile(tile) }
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func blockTitle(_ text: String) -> some View {
+        Text(text).font(BGFont.sans(14, weight: .medium)).accessibilityAddTraits(.isHeader)
+    }
+
+    private func chips<Option: Hashable>(
+        _ options: [Option],
+        label: KeyPath<Option, String>,
+        isOn: @escaping (Option) -> Bool,
+        pick: @escaping (Option) -> Void
+    ) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(options, id: \.self) { option in
+                    BGButton(
+                        LocalizedStringKey(option[keyPath: label]),
+                        variant: isOn(option) ? .dark : .secondary,
+                        size: .sm
+                    ) { pick(option) }
+                    .accessibilityAddTraits(isOn(option) ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func monthTile(_ tile: MonthTile) -> some View {
+        let isOn = when.months.contains(tile.month)
+        let shape = RoundedRectangle(cornerRadius: BGRadius.chip, style: .continuous)
+        return Button { when.toggle(month: tile.month) } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "calendar").font(.system(size: 14, weight: .light))
+                Text(tile.label).font(BGFont.sans(13, weight: .medium))
+                Text(String(tile.year)).font(BGFont.sans(11)).foregroundStyle(BGColor.ink2)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 66)
+            .background(isOn ? BGColor.sunken : BGColor.card, in: shape)
+            .overlay { shape.strokeBorder(isOn ? BGColor.ink : BGColor.hairline, lineWidth: isOn ? 2 : 1) }
+        }
+        .buttonStyle(BGPressStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
     private func apply() {
         model.query = place
-        model.dates = dates
-        model.flex = flex
+        model.when = when
         model.party = guests
         dismiss()
     }

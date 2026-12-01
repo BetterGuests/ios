@@ -17,10 +17,6 @@ struct PhotoReviewRequest: Encodable {
     let note: String
 }
 
-struct OpenConversationRequest: Encodable {
-    let bookingId: String
-}
-
 extension MemberAPI {
     func hostRequests() async throws -> [Booking] {
         if client.usesFixtures {
@@ -68,22 +64,6 @@ extension MemberAPI {
             .post,
             "api/v1/cashback/submissions/\(submissionID)/review",
             body: PhotoReviewRequest(decision: decision, note: note),
-            token: await session.token()
-        )
-    }
-
-    func openConversation(bookingID: String) async throws -> Conversation {
-        try requireSignIn()
-        if isSample {
-            guard let match = try await conversations().first(where: { $0.stay?.bookingId == bookingID }) else {
-                throw APIError.notFound
-            }
-            return match
-        }
-        return try await client.send(
-            .post,
-            "api/v1/conversations",
-            body: OpenConversationRequest(bookingId: bookingID),
             token: await session.token()
         )
     }

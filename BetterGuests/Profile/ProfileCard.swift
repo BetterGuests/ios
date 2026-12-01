@@ -13,7 +13,7 @@ struct ProfileCard: View {
             figures.frame(width: 128, alignment: .leading)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 24)
+        .padding(.vertical, 20)
         .background {
             RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous)
                 .fill(BGColor.card)

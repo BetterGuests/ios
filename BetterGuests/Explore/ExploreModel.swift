@@ -12,8 +12,7 @@ final class ExploreModel {
 
     private(set) var state: State = .loading
     var query = LaunchOptions.string("where") ?? ""
-    var dates = DateSelection.fromLaunchOptions()
-    var flex = DateFlex.exact
+    var when = SearchWhen.fromLaunchOptions()
     var party = GuestCounts()
     var filters = StayFilters()
 
@@ -32,10 +31,12 @@ final class ExploreModel {
         return listings
     }
 
+    var dates: DateSelection { when.chosenDates }
+
     var showsResults: Bool { isSearching || filters.activeCount > 0 }
 
     var isSearching: Bool {
-        !query.trimmingCharacters(in: .whitespaces).isEmpty || guests > 0 || dates.start != nil
+        !query.trimmingCharacters(in: .whitespaces).isEmpty || guests > 0 || !when.text.isEmpty
     }
 
     func load() async {
@@ -47,7 +48,7 @@ final class ExploreModel {
         } catch is CancellationError {
         } catch {
             if case .ready = state { return }
-            state = .failed("Check your connection and try again.")
+            state = .failed("Check your connection.")
         }
     }
 
@@ -57,8 +58,10 @@ final class ExploreModel {
 
     func matches(in listings: [Listing]) -> [Listing] {
         let wanted = query.trimmingCharacters(in: .whitespaces)
+        let destination = Destination.named(wanted)
         return listings.filter { listing in
             let fitsPlace = wanted.isEmpty
+                || destination?.holds(listing) == true
                 || listing.place.localizedStandardContains(wanted)
                 || listing.title.localizedStandardContains(wanted)
                 || Regions.name(for: listing).localizedCaseInsensitiveCompare(wanted) == .orderedSame
@@ -68,8 +71,7 @@ final class ExploreModel {
 
     func clearSearch() {
         query = ""
-        dates = DateSelection()
-        flex = .exact
+        when = SearchWhen()
         party = GuestCounts()
         filters = StayFilters()
     }

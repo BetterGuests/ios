@@ -11,7 +11,8 @@ struct MessagesView: View {
     @State private var showsHidden = LaunchOptions.flag("hidden")
     @State private var doomed: Conversation?
     @State private var isDeleting = false
-    @State private var stub: String?
+    @State private var pinning: Set<String> = []
+    @Environment(RealtimeClient.self) private var realtime
 
     var body: some View {
         ScrollView {
@@ -24,11 +25,11 @@ struct MessagesView: View {
         .solidStatusBar()
         .refreshable { await load() }
         .task { await load() }
-        .stubNotice($stub)
+        .task { await listen() }
         .fullScreenCover(item: $doomed) { conversation in
             ConfirmDelete(
                 title: "Delete this conversation?",
-                message: "It will be removed from your messages. \(conversation.counterpartyName) keeps their copy. If either of you writes again, it comes back with only the new messages.",
+                message: "\(conversation.counterpartyName) keeps their copy. A new message brings it back without the old ones.",
                 isBusy: isDeleting,
                 onCancel: { if !isDeleting { dismissConfirm() } },
                 onConfirm: { Task { await delete(conversation) } }
@@ -43,14 +44,13 @@ struct MessagesView: View {
         case .loading:
             ConversationListSkeleton()
         case .failed:
-            EmptyPanel(image: "camp-lantern.webp", title: "We could not load your messages", message: "Check your connection and try again.", actionLabel: "Try again") {
+            EmptyPanel(image: "camp-lantern.webp", title: "Messages didn’t load", message: "Check your connection.", actionLabel: "Try again") {
                 Task { await load() }
             }
         case .ready(let all) where all.isEmpty:
             EmptyPanel(
                 image: "guests.png",
                 title: "No messages yet",
-                message: "Conversations with your hosts and guests will show up here.",
                 actionLabel: "Find a stay",
                 action: explore
             )
@@ -80,10 +80,7 @@ struct MessagesView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .rotationEffect(.degrees(showsHidden ? 90 : 0))
                     .frame(width: 20)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Hidden · \(count)").font(BGFont.sans(15, weight: .medium))
-                    Text("Past and canceled stays").font(BGFont.sans(13)).foregroundStyle(BGColor.ink2)
-                }
+                Text("Hidden · \(count)").font(BGFont.sans(15, weight: .medium))
                 Spacer(minLength: 0)
             }
             .foregroundStyle(BGColor.ink)
@@ -129,12 +126,12 @@ struct MessagesView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background(BGColor.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(BGColor.card, in: RoundedRectangle(cornerRadius: BGRadius.chip, style: .continuous))
             .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
         }
         .buttonStyle(BGPressStyle())
         .accessibilityElement(children: .combine)
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: BGRadius.chip, style: .continuous))
         .contextMenu { actions(for: conversation) }
         .transition(.opacity)
     }
@@ -142,7 +139,7 @@ struct MessagesView: View {
     @ViewBuilder
     private func actions(for conversation: Conversation) -> some View {
         Button(conversation.pinned ? "Unpin" : "Pin to top", systemImage: "pin") {
-            stub = "Pinning is not connected yet."
+            Task { await togglePin(conversation) }
         }
         Button(role: .destructive) {
             withoutAnimation { doomed = conversation }
@@ -193,7 +190,7 @@ struct MessagesView: View {
 
     private func preview(_ conversation: Conversation) -> String {
         let last = conversation.lastMessagePreview ?? ""
-        return last.isEmpty ? "No messages yet. Say hello." : last
+        return last.isEmpty ? "No messages yet" : last
     }
 
     private func badge(_ count: Int) -> some View {
@@ -224,11 +221,40 @@ struct MessagesView: View {
         }
     }
 
+    private func listen() async {
+        for await event in realtime.events(api) where event.changesInbox {
+            await load()
+        }
+    }
+
     private func load() async {
         do {
             conversations = .ready(try await api.conversations())
+        } catch is CancellationError {
         } catch {
+            if case .ready = conversations { return }
             conversations = .failed
         }
+    }
+
+    private func togglePin(_ conversation: Conversation) async {
+        guard !pinning.contains(conversation.id) else { return }
+        pinning.insert(conversation.id)
+        defer { pinning.remove(conversation.id) }
+        let pinned = !conversation.pinned
+        setPinned(pinned, id: conversation.id)
+        do {
+            try await api.setPinned(pinned, conversationID: conversation.id)
+            if !api.isSample { await load() }
+        } catch {
+            setPinned(!pinned, id: conversation.id)
+            BGErrorToast.show(pinned ? "That conversation was not pinned. Try again." : "That conversation was not unpinned. Try again.")
+        }
+    }
+
+    private func setPinned(_ pinned: Bool, id: String) {
+        guard case .ready(var all) = conversations else { return }
+        for index in all.indices where all[index].id == id { all[index].pinned = pinned }
+        withAnimation(BGMotion.card) { conversations = .ready(all) }
     }
 }

@@ -1,29 +1,11 @@
-enum AmenityStyle {
-    private static let symbols: [(match: String, symbol: String)] = [
-        ("wifi", "wifi"), ("parking", "parkingsign"), ("pool", "figure.pool.swim"),
-        ("hot tub", "bathtub"), ("washer", "washer"), ("dryer", "dryer"), ("kitchen", "fork.knife"),
-        ("bbq", "flame"), ("tv", "tv"), ("air", "air.conditioner.horizontal"), ("heat", "thermometer.sun"),
-        ("first aid", "cross.case"), ("smoke", "sensor"), ("fire", "fire.extinguisher"), ("pet", "pawprint"),
-    ]
-
-    private static let highlighted = ["pool", "hot tub", "parking", "wifi", "pet"]
-    private static let maximumHighlights = 3
-
-    static func symbol(_ label: String) -> String {
-        symbols.first { label.localizedCaseInsensitiveContains($0.match) }?.symbol ?? "checkmark"
-    }
-
-    static func highlights(_ labels: [String]) -> [String] {
-        let found = highlighted.compactMap { wanted in labels.first { $0.localizedCaseInsensitiveContains(wanted) } }
-        return Array(found.prefix(maximumHighlights))
-    }
-}
-
 enum HouseRules {
     struct Line {
         let symbol: String
         let text: String
     }
+
+    private static let petsAllowedRule = "Pets allowed"
+    private static let quietHoursRule = "Quiet hours: 10:00 PM to 8:00 AM"
 
     private static let safetyItems = [
         ("Smoke detector", "Smoke alarm"),
@@ -33,16 +15,21 @@ enum HouseRules {
     ]
 
     static func lines(for listing: Listing) -> [Line] {
-        var lines = [
+        let nights = listing.minimumNights ?? 1
+        let titles = (listing.rules ?? []).map(\.title)
+        let chosen = listing.rulesSet == true || !titles.isEmpty ? titles : [quietHoursRule]
+        let petsAllowed = titles.contains(petsAllowedRule)
+            || listing.amenityLabels.contains { $0.localizedCaseInsensitiveContains("pet") }
+        let fixed = [
             Line(symbol: "arrow.right.to.line", text: "Check-in after \(Listing.clock(listing.checkInTime ?? "15:00"))"),
             Line(symbol: "arrow.left.to.line", text: "Checkout before \(Listing.clock(listing.checkOutTime ?? "11:00"))"),
+            Line(symbol: "moon", text: "Minimum stay: \(nights) \(nights == 1 ? "night" : "nights")"),
+            Line(symbol: "person.2", text: "\(listing.maxGuests ?? 0) guests maximum"),
+            Line(symbol: "pawprint", text: petsAllowed ? "Pets allowed" : "No pets"),
         ]
-        if let nights = listing.minimumNights, nights > 1 {
-            lines.append(Line(symbol: "moon", text: "\(nights) night minimum"))
+        return fixed + chosen.filter { $0 != petsAllowedRule }.map { title in
+            Line(symbol: title.hasPrefix("Quiet hours") ? "speaker.slash" : "checkmark", text: title)
         }
-        lines.append(Line(symbol: "person.2", text: "\(listing.maxGuests ?? 0) guests maximum"))
-        lines += (listing.rules ?? []).map { Line(symbol: "info.circle", text: $0.title) }
-        return lines
     }
 
     static func safetyFacts(_ amenities: [String]) -> [String] {
