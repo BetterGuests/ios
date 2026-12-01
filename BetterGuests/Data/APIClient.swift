@@ -100,15 +100,34 @@ struct APIClient: Sendable {
     func send<Response: Decodable>(
         _ method: HTTPMethod,
         _ path: String,
+        query: [URLQueryItem] = [],
         body: (any Encodable)? = nil,
         token: String?,
         as type: Response.Type = Response.self
     ) async throws -> Response {
-        try decode(try await perform(method, path, body: body, token: token))
+        try decode(try await perform(method, path, query: query, body: body, token: token))
     }
 
-    func send(_ method: HTTPMethod, _ path: String, body: (any Encodable)? = nil, token: String?) async throws {
-        _ = try await perform(method, path, body: body, token: token)
+    func send(
+        _ method: HTTPMethod,
+        _ path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable)? = nil,
+        token: String?
+    ) async throws {
+        _ = try await perform(method, path, query: query, body: body, token: token)
+    }
+
+    /// Sends raw bytes (a photo) as the request body and decodes the JSON reply.
+    func sendBytes<Response: Decodable>(
+        _ data: Data,
+        contentType: String,
+        to path: String,
+        query: [URLQueryItem] = [],
+        token: String?,
+        as type: Response.Type = Response.self
+    ) async throws -> Response {
+        try decode(try await perform(.post, path, query: query, raw: (data, contentType), token: token))
     }
 
     func upload(_ data: Data, to url: URL, contentType: String) async throws {
@@ -131,6 +150,7 @@ struct APIClient: Sendable {
         _ path: String,
         query: [URLQueryItem] = [],
         body: (any Encodable)? = nil,
+        raw: (data: Data, contentType: String)? = nil,
         token: String?
     ) async throws -> Data {
         guard case .remote(let base) = source else { throw APIError.notConfigured }
@@ -140,7 +160,10 @@ struct APIClient: Sendable {
         request.httpMethod = method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let body {
+        if let raw {
+            request.setValue(raw.contentType, forHTTPHeaderField: "Content-Type")
+            request.httpBody = raw.data
+        } else if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try (body as? JSONBody)?.data ?? JSONEncoder.betterGuests.encode(body)
         }

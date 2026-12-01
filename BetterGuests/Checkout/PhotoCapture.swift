@@ -128,7 +128,8 @@ struct PhotoCapture: View {
     }
 }
 
-private struct CameraPicker: UIViewControllerRepresentable {
+struct CameraPicker: UIViewControllerRepresentable {
+    var useFrontCamera = false
     let finish: (UIImage?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
@@ -136,6 +137,7 @@ private struct CameraPicker: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
+        if useFrontCamera, UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
         picker.delegate = context.coordinator
         return picker
     }

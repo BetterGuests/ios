@@ -30,6 +30,8 @@ struct BookingView: View {
     @State private var editor = LaunchOptions.string("editor").flatMap(BookingEditor.init(rawValue:))
     @State private var asksSignIn = false
     @State private var stub: String?
+    @State private var checksID = false
+    @State private var checking = false
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
 
@@ -105,6 +107,11 @@ struct BookingView: View {
         .sheet(item: $editor) { editorSheet($0).presentationDragIndicator(.visible) }
         .signInNotice(isPresented: $asksSignIn)
         .stubNotice($stub)
+        .fullScreenCover(isPresented: $checksID) {
+            IDVerificationView(api: MemberAPI(client: client, session: session.provider)) { verified in
+                if verified { proceed() }
+            }
+        }
         .task { await loadAvailability() }
         .errorToast(availabilityFailed ? "We could not check which dates are taken." : nil)
         .task(id: QuoteRequest(dates: stayDates, attempt: quoteAttempt)) { await loadQuote() }
@@ -219,11 +226,11 @@ struct BookingView: View {
             Text("The total is held when you book. Charged only if your host approves; otherwise the hold is released.")
                 .font(BGFont.sans(13))
                 .foregroundStyle(BGColor.ink2)
-            BGButton("Confirm and pay", size: .md, fullWidth: true) {
+            BGButton("Confirm and pay", size: .md, isLoading: checking, fullWidth: true) {
                 if session.user == nil {
                     asksSignIn = true
                 } else {
-                    stub = "Booking and payment are not connected yet. No request was sent."
+                    Task { await confirm() }
                 }
             }
             .disabled(!isBookable)
@@ -291,6 +298,29 @@ struct BookingView: View {
             .presentationBackground(BGColor.ground)
             .presentationCornerRadius(BGRadius.sheet)
         }
+    }
+
+    /// Booking needs a verified ID. Check first and offer the ID check if it is missing.
+    private func confirm() async {
+        if client.usesFixtures { proceed(); return }
+        checking = true
+        defer { checking = false }
+        let api = MemberAPI(client: client, session: session.provider)
+        do {
+            let standing = try await api.verificationStanding()
+            if standing.verified && standing.status != "needs_review" {
+                proceed()
+            } else {
+                checksID = true
+            }
+        } catch is CancellationError {
+        } catch {
+            BGErrorToast.show("We couldn’t check your ID. \(APIError.reason(for: error))")
+        }
+    }
+
+    private func proceed() {
+        stub = "Booking and payment are not connected yet. No request was sent."
     }
 
     private func loadQuote() async {

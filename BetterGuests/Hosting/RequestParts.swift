@@ -190,10 +190,10 @@ struct DenyReasonField: View {
 }
 
 struct IDLapsedNotice: View {
-    @Environment(\.openURL) private var openURL
+    @Environment(SessionStore.self) private var session
+    @State private var verifies = false
 
     private static let message = "Verify your ID again to approve bookings."
-    private static let verifyPage = URL(string: "https://better-guests.com/verify?next=%2Fhosting%2Frequests")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -202,9 +202,10 @@ struct IDLapsedNotice: View {
                 .foregroundStyle(BGColor.error)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onAppear { AccessibilityNotification.Announcement(Self.message).post() }
-            BGButton("Verify my ID", size: .md, fullWidth: true) {
-                if let page = Self.verifyPage { openURL(page) }
-            }
+            BGButton("Verify my ID", size: .md, fullWidth: true) { verifies = true }
+        }
+        .fullScreenCover(isPresented: $verifies) {
+            IDVerificationView(api: MemberAPI(client: .configured, session: session.provider))
         }
     }
 }

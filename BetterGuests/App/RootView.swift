@@ -8,6 +8,7 @@ struct RootView: View {
     @State private var session = SessionStore(client: .configured)
     @State private var stub: String?
     @State private var reservation: Booking?
+    @State private var idClaim: IDClaim?
 
     @State private var hosting = HostingModel()
     @State private var profilePhoto: UIImage?
@@ -39,6 +40,13 @@ struct RootView: View {
         }
         .tint(BGColor.ink)
         .sheet(item: $reservation) { reservationSheet($0) }
+        .onOpenURL { url in
+            if let token = IDHandoff.token(from: url) { idClaim = IDClaim(token: token) }
+        }
+        .fullScreenCover(item: $idClaim) { claim in
+            IDVerificationView(api: api, claiming: claim.token)
+                .environment(session)
+        }
         .overlay {
             if let win = cashBackWin {
                 CashBackCelebrationView(
