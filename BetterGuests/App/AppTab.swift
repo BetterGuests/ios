@@ -10,7 +10,7 @@ enum AppTab: String, Identifiable {
         case .explore: "magnifyingglass"
         case .trips: "calendar"
         case .messages: "bubble.left"
-        case .hosting: "house"
+        case .hosting: "key"
         case .profile: "person"
         }
     }
