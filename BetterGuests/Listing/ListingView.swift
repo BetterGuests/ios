@@ -14,6 +14,7 @@ struct ListingView: View {
     @State private var slide: Int? = 0
     @State private var sheet: ListingSheet?
     @State private var asksSignIn = false
+    @Environment(WishlistStore.self) private var wishlists
     @State private var isPastGallery = false
     @State private var summary: ReviewSummaryReply?
     @State private var selection: DateSelection
@@ -252,7 +253,9 @@ struct ListingView: View {
                 ShareLink(item: url) { roundLabel("square.and.arrow.up") }
                     .accessibilityLabel(Text("Share"))
             }
-            round("bookmark", label: "Save") { asksSignIn = true }
+            round(wishlists.isSaved(listing.id) ? "bookmark.fill" : "bookmark", label: "Save") {
+                wishlists.toggleSave(listing, signedIn: session.user != nil) { asksSignIn = true }
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)

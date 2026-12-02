@@ -9,6 +9,8 @@ struct ExploreView: View {
     @State private var showsSearch = LaunchOptions.flag("search")
     @State private var showsFilters = LaunchOptions.flag("filters")
     @State private var asksSignIn = false
+    @Environment(SessionStore.self) private var session
+    @Environment(WishlistStore.self) private var wishlists
 
     private static let gutter: CGFloat = 16
 
@@ -178,7 +180,8 @@ struct ExploreView: View {
                     reviewCount: listing.rating?.count ?? 0,
                     isNew: listing.isNew,
                     badge: listing.badge,
-                    onFavoriteToggle: { asksSignIn = true },
+                    isFavorite: wishlists.isSaved(listing.id),
+                    onFavoriteToggle: { save(listing) },
                     action: { open(listing) }
                 )
             }
@@ -210,10 +213,15 @@ struct ExploreView: View {
                     isNew: listing.isNew,
                     price: listing.price.map { Money.format(cents: $0.nightlyCents) },
                     badge: listing.badge,
-                    onFavoriteToggle: { asksSignIn = true },
+                    isFavorite: wishlists.isSaved(listing.id),
+                    onFavoriteToggle: { save(listing) },
                     action: { open(listing) }
                 )
             }
         }
+    }
+
+    private func save(_ listing: Listing) {
+        wishlists.toggleSave(listing, signedIn: session.user != nil) { asksSignIn = true }
     }
 }

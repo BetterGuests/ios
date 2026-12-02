@@ -21,6 +21,8 @@ struct MapSearchView: View {
     @State private var showsSearch = false
     @State private var showsFilters = LaunchOptions.flag("mapfilters")
     @State private var asksSignIn = false
+    @Environment(SessionStore.self) private var session
+    @Environment(WishlistStore.self) private var wishlists
     @State private var location = DeviceLocation()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
@@ -497,7 +499,10 @@ struct MapSearchView: View {
             price: listing.price.map { Money.wholeDollars(cents: $0.nightlyCents) },
             priceUnit: fee > 0 ? "night + \(Money.format(cents: fee)) cleaning fee" : "night",
             badge: listing.badge,
-            onFavoriteToggle: { asksSignIn = true },
+            isFavorite: wishlists.isSaved(listing.id),
+            onFavoriteToggle: {
+                wishlists.toggleSave(listing, signedIn: session.user != nil) { asksSignIn = true }
+            },
             action: { open(listing) }
         )
     }

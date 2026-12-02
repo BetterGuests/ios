@@ -6,6 +6,7 @@ struct ProfileView: View {
     let api: MemberAPI
     let listing: (String) -> Listing?
     let openListing: (Listing) -> Void
+    let openWishlists: () -> Void
     let signOut: () -> Void
 
     @Environment(SessionStore.self) private var session
@@ -205,9 +206,7 @@ struct ProfileView: View {
 
     private var account: some View {
         VStack(spacing: 0) {
-            BGRow("Wishlists", action: {
-                stub = "Wishlists are on the website"
-            }) {
+            BGRow("Wishlists", action: openWishlists) {
                 Image(systemName: "bookmark")
             }
             #if DEBUG

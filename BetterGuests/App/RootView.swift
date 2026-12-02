@@ -6,6 +6,7 @@ struct RootView: View {
     @State private var paths: [AppTab: [Route]] = [:]
     @State private var explore = ExploreModel(client: .configured)
     @State private var session = SessionStore(client: .configured)
+    @State private var wishlists = WishlistStore()
     @State private var stub: String?
     @State private var reservation: Booking?
 
@@ -27,6 +28,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var session = session
+        @Bindable var wishlists = wishlists
         TabView(selection: tabSelection) {
             ForEach(AppTab.visible(hosting: isHosting)) { tab in
                 stack(for: tab)
@@ -39,6 +41,11 @@ struct RootView: View {
         }
         .tint(BGColor.ink)
         .sheet(item: $reservation) { reservationSheet($0) }
+        .sheet(item: $wishlists.saving) { listing in
+            SaveToWishlistSheet(listing: listing, photo: cover, viewWishlists: { push(.wishlists) })
+                .environment(wishlists)
+        }
+        .overlay(alignment: .bottom) { wishlistNotice }
         .overlay {
             if let win = cashBackWin {
                 CashBackCelebrationView(
@@ -53,6 +60,7 @@ struct RootView: View {
         }
         .task(id: session.user) { await watchForCashBack() }
         .environment(session)
+        .environment(wishlists)
         .environment(realtime)
         .onChange(of: scenePhase) {
             switch scenePhase {
@@ -67,6 +75,7 @@ struct RootView: View {
         }
         .errorToast(session.problem)
         .onChange(of: session.user, initial: true) { session.rememberSignedInUser() }
+        .onChange(of: session.user, initial: true) { wishlists.attach(session.user == nil ? nil : api) }
         .task {
             await explore.load()
             await openLaunchRoute()
@@ -181,6 +190,7 @@ struct RootView: View {
                     api: api,
                     listing: { explore.listing(id: $0) },
                     openListing: { push(.listing($0)) },
+                    openWishlists: { push(.wishlists) },
                     signOut: { session.signOut() }
                 )
             } else {
@@ -239,6 +249,15 @@ struct RootView: View {
         case .hostListings:
             HostListingsView(model: hosting, cover: cover, open: openOwnListing)
                 .background(BGColor.ground)
+        case .wishlists:
+            WishlistsView(photo: cover, open: { push(.wishlist($0.id)) }, explore: { selection = .explore })
+        case .wishlist(let id):
+            SavedListView(
+                listID: id,
+                listing: { explore.listing(id: $0) },
+                openListing: { push(.listing($0)) },
+                explore: { selection = .explore }
+            )
         case .thread(let conversation):
             ThreadView(
                 conversation: conversation,
@@ -273,6 +292,17 @@ struct RootView: View {
 
     private func cover(_ listingID: String) -> URL? {
         explore.listing(id: listingID)?.cardPhotoURLs.first
+    }
+
+    private var wishlistNotice: some View {
+        Group {
+            if let notice = wishlists.notice {
+                WishlistNoticeView(notice: notice, dismiss: { wishlists.dismissNotice() })
+                    .id(notice.id)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(BGMotion.card, value: wishlists.notice?.id)
     }
 
     private func messageHost(listingID: String) async {
@@ -370,6 +400,11 @@ struct RootView: View {
             reservation = match
         }
         if LaunchOptions.flag("hostlistings") { paths[selection] = [.hostListings] }
+        if LaunchOptions.flag("wishlists") { paths[selection] = [.wishlists] }
+        if let id = LaunchOptions.string("wishlist") { paths[selection] = [.wishlists, .wishlist(id)] }
+        if let id = LaunchOptions.string("savetowishlist"), let match = explore.listing(id: id) {
+            wishlists.saving = match
+        }
         if LaunchOptions.flag("requests") { paths[selection] = [.bookingRequests] }
         if let place = LaunchOptions.string("map") { paths[selection] = [.map(place == "YES" ? "" : place)] }
         if let id = LaunchOptions.string("thread"),

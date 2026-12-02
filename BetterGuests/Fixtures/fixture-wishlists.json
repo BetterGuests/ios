@@ -1,0 +1,29 @@
+{
+  "wishlists": [
+    {
+      "id": "7d0b1a52-6a3c-4c1e-9a0e-1d2b3c4d5e01",
+      "name": "Desert weekend",
+      "created_at": "2026-11-20T15:00:00Z",
+      "stays": [
+        {"listing_id": "00000000-0000-4000-8000-000000000002", "saved_at": "2026-11-20T15:01:00Z", "available": true},
+        {"listing_id": "00000000-0000-4000-8000-000000000003", "saved_at": "2026-11-20T15:02:00Z", "available": true},
+        {"listing_id": "00000000-0000-4000-8000-000000000004", "saved_at": "2026-11-20T15:03:00Z", "available": true},
+        {"listing_id": "00000000-0000-4000-8000-000000000006", "saved_at": "2026-11-20T15:04:00Z", "available": true}
+      ]
+    },
+    {
+      "id": "7d0b1a52-6a3c-4c1e-9a0e-1d2b3c4d5e02",
+      "name": "Mountains",
+      "created_at": "2026-11-18T12:00:00Z",
+      "stays": [
+        {"listing_id": "00000000-0000-4000-8000-000000000005", "saved_at": "2026-11-18T12:01:00Z", "available": true}
+      ]
+    },
+    {
+      "id": "7d0b1a52-6a3c-4c1e-9a0e-1d2b3c4d5e03",
+      "name": "Someday",
+      "created_at": "2026-11-10T09:00:00Z",
+      "stays": []
+    }
+  ]
+}
