@@ -1,4 +1,5 @@
 BG_CLERK_PUBLISHABLE_KEY[config=Debug] = $(BG_CLERK_TEST_KEY)
 BG_CLERK_PUBLISHABLE_KEY[config=Release] = $(BG_CLERK_LIVE_KEY)
 BG_API_BASE_URL =
+BG_API_BASE_URL[config=Release] = https:/$()/api.better-guests.com
 #include? "Local.xcconfig"
