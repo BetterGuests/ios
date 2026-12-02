@@ -4,9 +4,9 @@ enum Route: Hashable {
     case checkout(Booking, CheckoutEntry)
     case review(String)
     case thread(Conversation)
+    case hosting
     case hostListings
     case bookingRequests
     case map(String)
-    case wishlists
     case wishlist(String)
 }

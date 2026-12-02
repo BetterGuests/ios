@@ -30,7 +30,7 @@ struct RootView: View {
         @Bindable var session = session
         @Bindable var wishlists = wishlists
         TabView(selection: tabSelection) {
-            ForEach(AppTab.visible(hosting: isHosting)) { tab in
+            ForEach(AppTab.bar) { tab in
                 stack(for: tab)
                     .tabItem {
                         tabIcon(tab)
@@ -42,7 +42,7 @@ struct RootView: View {
         .tint(BGColor.ink)
         .sheet(item: $reservation) { reservationSheet($0) }
         .sheet(item: $wishlists.saving) { listing in
-            SaveToWishlistSheet(listing: listing, photo: cover, viewWishlists: { push(.wishlists) })
+            SaveToWishlistSheet(listing: listing, photo: cover, viewWishlists: { selection = .wishlists })
                 .environment(wishlists)
         }
         .overlay(alignment: .bottom) { wishlistNotice }
@@ -94,7 +94,6 @@ struct RootView: View {
                 MessageDrafts.clear()
                 paths = [:]
                 reservation = nil
-                if selection == .hosting { selection = .profile }
             }
         }
     }
@@ -170,18 +169,11 @@ struct RootView: View {
             } else {
                 SignInGate(image: "guests.png", title: "Sign in to view your messages")
             }
-        case .hosting:
+        case .wishlists:
             if session.user != nil {
-                HostingView(
-                    model: hosting,
-                    cover: cover,
-                    openReservation: { reservation = $0 },
-                    openRequests: { push(.bookingRequests) },
-                    openListing: openOwnListing,
-                    reload: { Task { await hosting.load(api: api, signedIn: true) } }
-                )
+                WishlistsView(photo: cover, open: { push(.wishlist($0.id)) }, explore: { selection = .explore }, onBack: nil)
             } else {
-                SignInGate(image: "guests.png", title: "Sign in to manage your hosting")
+                SignInGate(image: "oak-leaf.png", title: "Sign in to view your wishlists")
             }
         case .profile:
             if let user = session.user {
@@ -190,7 +182,7 @@ struct RootView: View {
                     api: api,
                     listing: { explore.listing(id: $0) },
                     openListing: { push(.listing($0)) },
-                    openWishlists: { push(.wishlists) },
+                    openHosting: isHosting ? { push(.hosting) } : nil,
                     signOut: { session.signOut() }
                 )
             } else {
@@ -249,8 +241,16 @@ struct RootView: View {
         case .hostListings:
             HostListingsView(model: hosting, cover: cover, open: openOwnListing)
                 .background(BGColor.ground)
-        case .wishlists:
-            WishlistsView(photo: cover, open: { push(.wishlist($0.id)) }, explore: { selection = .explore })
+        case .hosting:
+            HostingView(
+                model: hosting,
+                cover: cover,
+                openReservation: { reservation = $0 },
+                openRequests: { push(.bookingRequests) },
+                openListing: openOwnListing,
+                reload: { Task { await hosting.load(api: api, signedIn: true) } },
+                onBack: { paths[selection]?.removeLast() }
+            )
         case .wishlist(let id):
             SavedListView(
                 listID: id,
@@ -400,8 +400,12 @@ struct RootView: View {
             reservation = match
         }
         if LaunchOptions.flag("hostlistings") { paths[selection] = [.hostListings] }
-        if LaunchOptions.flag("wishlists") { paths[selection] = [.wishlists] }
-        if let id = LaunchOptions.string("wishlist") { paths[selection] = [.wishlists, .wishlist(id)] }
+        if LaunchOptions.flag("wishlists") { selection = .wishlists }
+        if let id = LaunchOptions.string("wishlist") {
+            selection = .wishlists
+            paths[.wishlists] = [.wishlist(id)]
+        }
+        if LaunchOptions.flag("hostinghub") { paths[.profile] = [.hosting] }
         if let id = LaunchOptions.string("savetowishlist"), let match = explore.listing(id: id) {
             wishlists.saving = match
         }

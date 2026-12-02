@@ -66,7 +66,7 @@ struct CashBackCelebrationView: View {
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             VStack(spacing: 12) {
-                Image(uiImage: .bundled("cash-stack.webp"))
+                Image(uiImage: .bundled("trust-cash-stack.webp"))
                     .resizable()
                     .scaledToFit()
                     .frame(width: 80, height: 80)

@@ -14,6 +14,7 @@ struct HostingView: View {
     let openRequests: () -> Void
     let openListing: (String?) -> Void
     let reload: () -> Void
+    let onBack: (() -> Void)?
 
     @State private var tab = HostTab.overview
     @State private var picked = CalendarDay.today
@@ -55,13 +56,19 @@ struct HostingView: View {
     }
 
     private var toggle: some View {
-        BGSegmented(
-            "Hosting",
-            options: HostTab.allCases.map { BGSegmentOption($0, label: $0.label) },
-            selection: $tab
-        )
-        .padding(.horizontal, Self.gutter)
-        .padding(.vertical, 8)
+        VStack(spacing: 0) {
+            if let onBack {
+                BGTopBar("Hosting", isHeading: true, onBack: onBack)
+                    .padding(.horizontal, Self.gutter)
+            }
+            BGSegmented(
+                "Hosting",
+                options: HostTab.allCases.map { BGSegmentOption($0, label: $0.label) },
+                selection: $tab
+            )
+            .padding(.horizontal, Self.gutter)
+            .padding(.vertical, 8)
+        }
         .background(BGColor.ground)
     }
 

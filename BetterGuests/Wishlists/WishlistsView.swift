@@ -5,9 +5,9 @@ struct WishlistsView: View {
     let photo: (String) -> URL?
     let open: (Wishlist) -> Void
     let explore: () -> Void
+    let onBack: (() -> Void)?
 
     @Environment(WishlistStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @State private var isCreating = false
     @State private var renaming: Wishlist?
     @State private var doomed: Wishlist?
@@ -18,7 +18,7 @@ struct WishlistsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BGSpace.card) {
-                BGTopBar("Wishlists", isHeading: true, onBack: { dismiss() })
+                BGTopBar("Wishlists", isHeading: true, onBack: onBack)
                 content
             }
             .padding(.horizontal, Self.gutter)
