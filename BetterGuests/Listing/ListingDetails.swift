@@ -297,7 +297,7 @@ struct ListingDetails: View {
                 .foregroundStyle(BGColor.bubbleSent)
                 .padding(.horizontal, 12)
                 .frame(height: 30)
-                .background(BGColor.verifiedBg, in: Capsule())
+                .background(BGColor.bubbleSent.opacity(0.12), in: Capsule())
             }
             .padding(32)
             .frame(maxWidth: .infinity)

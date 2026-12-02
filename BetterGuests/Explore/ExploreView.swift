@@ -9,12 +9,44 @@ struct ExploreView: View {
     @State private var showsSearch = LaunchOptions.flag("search")
     @State private var showsFilters = LaunchOptions.flag("filters")
     @State private var asksSignIn = false
+    @State private var scrolledPastHero = false
     @Environment(SessionStore.self) private var session
     @Environment(WishlistStore.self) private var wishlists
 
     private static let gutter: CGFloat = 16
+    private static let scrollSpace = "exploreScroll"
+    private static let pinnedBarBottom: CGFloat = 140
 
     var body: some View {
+        ZStack(alignment: .top) {
+            scroll
+            if !model.showsResults { pinnedSearch }
+        }
+        .sheet(isPresented: $showsSearch) {
+            SearchSheet(model: model)
+        }
+        .sheet(isPresented: $showsFilters) {
+            FiltersSheet(model: model)
+        }
+        .signInNotice(isPresented: $asksSignIn)
+    }
+
+    private var pinnedSearch: some View {
+        searchRow
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+            .background {
+                BGColor.ground
+                    .ignoresSafeArea(edges: .top)
+                    .opacity(scrolledPastHero ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: scrolledPastHero)
+            }
+            .overlay(alignment: .bottom) {
+                BGColor.hairline.frame(height: 1).opacity(scrolledPastHero ? 1 : 0)
+            }
+    }
+
+    private var scroll: some View {
         ScrollView {
             VStack(spacing: 28) {
                 if !model.showsResults { hero }
@@ -35,16 +67,10 @@ struct ExploreView: View {
         .defaultScrollAnchor(LaunchOptions.string("homescroll").flatMap(Double.init).map { UnitPoint(x: 0, y: $0) })
         .refreshable { await model.load() }
         .ignoresSafeArea(edges: model.showsResults ? [] : .top)
+        .coordinateSpace(name: Self.scrollSpace)
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.showsResults { compactHeader }
         }
-        .sheet(isPresented: $showsSearch) {
-            SearchSheet(model: model)
-        }
-        .sheet(isPresented: $showsFilters) {
-            FiltersSheet(model: model)
-        }
-        .signInNotice(isPresented: $asksSignIn)
     }
 
     private var searchRow: some View {
@@ -79,6 +105,13 @@ struct ExploreView: View {
                 )
             }
             .clipped()
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.frame(in: .named(Self.scrollSpace)).maxY) { _, heroBottom in
+                        scrolledPastHero = heroBottom < Self.pinnedBarBottom
+                    }
+                }
+            }
             .overlay {
                 Text("Better guests\nGet rewarded here")
                     .font(BGFont.serif(40))
@@ -89,7 +122,6 @@ struct ExploreView: View {
                     .padding(.top, 56)
                     .accessibilityAddTraits(.isHeader)
             }
-            .overlay(alignment: .top) { searchRow.padding(.top, 68) }
     }
 
     private var searchPill: some View {
