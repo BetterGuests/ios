@@ -16,6 +16,7 @@ struct ProfileView: View {
     @State private var isEditing = false
     @State private var stub: String?
     @State private var showsGallery = false
+    @State private var showsSettings = false
 
     private static let gutter: CGFloat = 20
 
@@ -55,6 +56,9 @@ struct ProfileView: View {
         }
         .solidStatusBar()
         .stubNotice($stub)
+        .sheet(isPresented: $showsSettings) {
+            SettingsView(user: user, api: api, signOut: signOut)
+        }
         .sheet(isPresented: $isEditing) {
             EditProfileSheet(user: user) { try await session.saveProfile($0) }
         }
@@ -216,6 +220,9 @@ struct ProfileView: View {
                 Image(systemName: "square.grid.2x2")
             }
             #endif
+            BGRow("Settings", action: { showsSettings = true }) {
+                Image(systemName: "gearshape")
+            }
             HelpLinks()
             BGRow("Sign out", action: signOut) {
                 Image(systemName: "rectangle.portrait.and.arrow.right")
