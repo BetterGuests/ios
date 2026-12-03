@@ -1,0 +1,182 @@
+import XCTest
+@testable import BetterGuests
+
+@MainActor
+final class IdentityTests: XCTestCase {
+    private func api(_ reply: StubServer.Reply) -> MemberAPI {
+        MemberAPI(client: StubServer.client(reply), session: TokenSession())
+    }
+
+    private func session(_ json: String) throws -> IDSession {
+        try JSONDecoder.betterGuests.decode(IDSession.self, from: Data(json.utf8))
+    }
+
+    // MARK: Decoding
+
+    func testSessionDecodesTheServerObject() throws {
+        let found = try session("""
+        {"id":"s1","state":"awaiting_document","document_type":"drivers_license","expires_at":"2026-12-01T10:00:00Z",
+        "sides_uploaded":["front","mystery"],"phone_connected":true,"assurance":"none"}
+        """)
+        XCTAssertEqual(found.id, "s1")
+        XCTAssertEqual(found.state, .awaitingDocument)
+        XCTAssertEqual(found.documentType, .driversLicense)
+        XCTAssertEqual(found.sidesUploaded, [.front])
+        XCTAssertTrue(found.phoneConnected)
+    }
+
+    func testNotStartedHasNoIDAndAnUnknownStateCountsAsEnded() throws {
+        XCTAssertEqual(try session(#"{"state":"not_started"}"#).state, .notStarted)
+        XCTAssertEqual(try session(#"{"id":"s","state":"brand_new"}"#).state, .expired)
+    }
+
+    func testUploadReadsTheCapitalisedQualityKey() throws {
+        let upload = try JSONDecoder.betterGuests.decode(IDUpload.self, from: Data("""
+        {"session":{"id":"s1","state":"document_received"},"quality":{"Width":900,"Problems":["glare","blurry"]}}
+        """.utf8))
+        XCTAssertEqual(upload.quality?.problems, ["glare", "blurry"])
+        XCTAssertEqual(IDFlow.tips(for: ["glare", "blurry", "other"], side: .front).count, 2)
+    }
+
+    // MARK: Flow rules
+
+    func testSidesFollowTheDocumentAndBarcode() {
+        XCTAssertEqual(IDFlow.sides(for: .driversLicense), [.front, .back])
+        XCTAssertEqual(IDFlow.sides(for: .driversLicense, frontOnly: true), [.front])
+        XCTAssertEqual(IDFlow.sides(for: .passport), [.passport])
+        XCTAssertEqual(IDFlow.sides(for: .stateID, selfieRequired: true), [.front, .back, .selfie])
+    }
+
+    func testBarcodeRules() {
+        XCTAssertTrue(IDFlow.readsBarcode(issuer: "CA", skip: false))
+        XCTAssertFalse(IDFlow.readsBarcode(issuer: "CA", skip: true))
+        for state in ["NE", "NH", "OR", "RI", "TX", "VA"] { XCTAssertFalse(IDFlow.readsBarcode(issuer: state, skip: false)) }
+        XCTAssertTrue(IDFlow.passportOnly("NH"))
+        XCTAssertFalse(IDFlow.passportOnly("TX"))
+        XCTAssertEqual(IDFlow.submitQuery(issuer: "CA", skipBarcode: true).map(\.name), ["issuing_region", "barcode"])
+        XCTAssertTrue(IDFlow.submitQuery(issuer: "", skipBarcode: false).isEmpty)
+    }
+
+    func testReadyToSendNeedsEveryRequiredSide() throws {
+        let kind = IDDocumentType.driversLicense
+        XCTAssertFalse(IDFlow.readyToSend(IDSession(state: .documentReceived)))
+        XCTAssertFalse(IDFlow.readyToSend(IDSession(state: .documentReceived, documentType: kind, sidesUploaded: [.front])))
+        XCTAssertTrue(IDFlow.readyToSend(IDSession(state: .documentReceived, documentType: kind, sidesUploaded: [.front, .back])))
+        XCTAssertTrue(IDFlow.readyToSend(IDSession(state: .documentReceived, documentType: kind, sidesUploaded: [.front]), frontOnly: true))
+    }
+
+    func testStepsAndNavigation() {
+        let steps = IDFlow.steps(askIssuer: true, sides: [.front, .back])
+        XCTAssertEqual(steps, [.kind, .issuer, .side(.front), .side(.back), .review])
+        XCTAssertEqual(IDFlow.nextOpenStep(sides: [.front, .back], uploaded: [.front]), .side(.back))
+        XCTAssertEqual(IDFlow.nextOpenStep(sides: [.front, .back], uploaded: [.front, .back]), .review)
+        XCTAssertEqual(IDFlow.stepBefore(steps, .issuer), .kind)
+        XCTAssertNil(IDFlow.stepBefore(steps, .kind))
+    }
+
+    func testOpeningSkipsTheCheckForAVerifiedAccount() {
+        let verified = VerificationStanding(status: "completed", verified: true)
+        XCTAssertEqual(IDFlow.opening(standing: verified, latest: nil, updating: false), .leave)
+        XCTAssertEqual(IDFlow.opening(standing: verified, latest: nil, updating: true), .disclosure)
+        let review = VerificationStanding(status: "needs_review", verified: true)
+        XCTAssertEqual(IDFlow.opening(standing: review, latest: nil, updating: false), .disclosure)
+    }
+
+    func testOpeningShowsAnInReviewCheck() {
+        let waiting = IDSession(id: "s", state: .manualReview)
+        XCTAssertEqual(IDFlow.opening(standing: nil, latest: waiting, updating: false), .result(waiting))
+        XCTAssertEqual(IDFlow.opening(standing: nil, latest: IDSession(state: .rejected), updating: false), .disclosure)
+    }
+
+    func testOnlyTheKnownTermsVersionHasDisclosureText() {
+        XCTAssertNotNil(IDDisclosure.items(for: IDDisclosure.documentVersion))
+        XCTAssertNil(IDDisclosure.items(for: "native-id-2099-01-01"))
+        XCTAssertEqual(IDDisclosure.documentVersion, "native-id-2026-11-29")
+    }
+
+    // MARK: Hand-off
+
+    func testHandoffTokenComesFromTheFragmentOnly() throws {
+        let token = String(repeating: "a", count: 43)
+        XCTAssertEqual(IDHandoff.token(from: try XCTUnwrap(URL(string: "https://better-guests.com/verify/continue#t=\(token)"))), token)
+        XCTAssertNil(IDHandoff.token(from: try XCTUnwrap(URL(string: "https://better-guests.com/verify/continue?t=\(token)"))))
+        XCTAssertNil(IDHandoff.token(from: try XCTUnwrap(URL(string: "https://better-guests.com/verify/continue#t=short"))))
+        XCTAssertNil(IDHandoff.token(from: try XCTUnwrap(URL(string: "https://better-guests.com/trips#t=\(token)"))))
+    }
+
+    // MARK: Server calls
+
+    func testStartSendsConsentAndPolicyVersion() async throws {
+        let member = api(.init(status: 201, body: #"{"session":{"id":"s1","state":"awaiting_document"},"handoff_token":"tok","handoff_expires_at":"2026-12-01T10:10:00Z"}"#))
+        let started = try await member.startIDSession(policyVersion: IDDisclosure.documentVersion)
+        let sent = try XCTUnwrap(StubServer.seen.first)
+        XCTAssertEqual(started.session.id, "s1")
+        XCTAssertEqual(sent.method, "POST")
+        XCTAssertEqual(sent.url.path, "/api/v1/identity/sessions")
+        XCTAssertEqual(sent.headers["Authorization"], "Bearer test-token")
+        let body = try JSONSerialization.jsonObject(with: sent.body) as? [String: Any]
+        XCTAssertEqual(body?["consent"] as? Bool, true)
+        XCTAssertEqual(body?["policy_version"] as? String, IDDisclosure.documentVersion)
+    }
+
+    func testUploadSendsRawBytesWithSideAndDocumentType() async throws {
+        let member = api(.init(body: #"{"session":{"id":"s1","state":"document_received","sides_uploaded":["front"]},"quality":{"Problems":[]}}"#))
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let result = try await member.uploadIDPhoto(
+            sessionID: "s1", kind: .driversLicense, side: .front, issuer: "AZ", skipBarcode: false, jpeg: jpeg
+        )
+        let sent = try XCTUnwrap(StubServer.seen.first)
+        XCTAssertEqual(result.session.sidesUploaded, [.front])
+        XCTAssertEqual(sent.url.path, "/api/v1/identity/sessions/s1/upload")
+        let query = URLComponents(url: sent.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(query.first { $0.name == "side" }?.value, "front")
+        XCTAssertEqual(query.first { $0.name == "document_type" }?.value, "drivers_license")
+        XCTAssertEqual(query.first { $0.name == "issuing_region" }?.value, "AZ")
+        XCTAssertEqual(sent.headers["Content-Type"], "image/jpeg")
+        XCTAssertEqual(sent.body, jpeg)
+    }
+
+    func testSubmitCarriesTheIssuerAndBarcodeChoice() async throws {
+        let member = api(.init(body: #"{"id":"s1","state":"manual_review"}"#))
+        let sent = try await member.submitIDSession(id: "s1", issuer: "CA", skipBarcode: true)
+        let request = try XCTUnwrap(StubServer.seen.first)
+        XCTAssertEqual(sent.state, .manualReview)
+        XCTAssertEqual(request.url.path, "/api/v1/identity/sessions/s1/submit")
+        XCTAssertEqual(request.url.query, "issuing_region=CA&barcode=skip")
+    }
+
+    func testCancelClaimAndEraseUseTheirRoutes() async throws {
+        _ = try await api(.init(body: #"{"id":"s1","state":"cancelled"}"#)).cancelIDSession(id: "s1")
+        XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/identity/sessions/s1/cancel")
+        _ = try await api(.init(body: #"{"id":"s1","state":"awaiting_document"}"#)).claimIDSession(token: "t")
+        XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/identity/sessions/claim")
+        XCTAssertEqual(StubServer.seen.first?.json, ["token": "t"])
+        try await api(.init(body: "{}")).deleteIDData()
+        XCTAssertEqual(StubServer.seen.first?.method, "DELETE")
+        XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/verification/data")
+    }
+
+    func testRequirementsFallBackToDocumentOnlyWhenTheRouteIsMissing() async throws {
+        let missing = try await api(.init(status: 404, body: #"{"error":"not found"}"#)).idRequirements()
+        XCTAssertEqual(missing, .documentOnly)
+        let live = try await api(.init(body: #"{"policy_version":"native-id-2026-11-29"}"#)).idRequirements()
+        XCTAssertEqual(live.policyVersion, "native-id-2026-11-29")
+        XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/identity/requirements")
+    }
+
+    func testStandingReadsVerifiedAndStatus() async throws {
+        let standing = try await api(.init(body: #"{"status":"needs_review","verified":true}"#)).verificationStanding()
+        XCTAssertEqual(standing, VerificationStanding(status: "needs_review", verified: true))
+        XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/verification/status")
+    }
+
+    func testServerRefusalsKeepTheirMessage() async {
+        let member = api(.init(status: 422, body: #"{"error":"choose a document type and side"}"#))
+        do {
+            _ = try await member.uploadIDPhoto(sessionID: "s1", kind: .passport, side: .selfie, issuer: "", skipBarcode: false, jpeg: Data([1]))
+            XCTFail("expected a failure")
+        } catch {
+            XCTAssertEqual(APIError.reason(for: error), "Choose a document type and side.")
+        }
+    }
+}

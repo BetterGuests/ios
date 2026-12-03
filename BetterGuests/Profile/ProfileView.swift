@@ -33,6 +33,8 @@ struct ProfileView: View {
         let image: UIImage
         let shape: CropShape
     }
+    @State private var checksID = false
+    @State private var confirmsIDErase = false
 
     private static let gutter: CGFloat = 20
 
@@ -102,6 +104,17 @@ struct ProfileView: View {
             Button("Remove banner", role: .destructive) { Task { await removeBanner() } }
         } message: {
             Text("Your profile will have no banner.")
+        }
+        .fullScreenCover(isPresented: $checksID) {
+            IDVerificationView(api: api, updating: profile?.verified == true) { _ in
+                Task { await load() }
+            }
+        }
+        .confirmationDialog("Delete your ID data?", isPresented: $confirmsIDErase, titleVisibility: .visible) {
+            Button("Delete ID data", role: .destructive) { Task { await eraseIDData() } }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("This erases the record of your ID check. You may need to verify again to book or host.")
         }
         .sheet(isPresented: $isEditing) {
             EditProfileSheet(user: user, changePhoto: { isEditing = false; choose(.avatar) }) {
@@ -317,6 +330,16 @@ struct ProfileView: View {
                     Image(systemName: "key")
                 }
             }
+            BGRow(
+                profile?.verified == true ? "Update your ID" : "Verify your ID",
+                sub: profile?.verified == true ? "Identity verified" : "Needed to book or host",
+                action: { checksID = true }
+            ) {
+                Image(systemName: "person.text.rectangle")
+            }
+            BGRow("Delete my ID data", action: { confirmsIDErase = true }) {
+                Image(systemName: "trash")
+            }
             #if DEBUG
             BGRow("Component gallery", sub: "Debug builds only", action: { showsGallery = true }) {
                 Image(systemName: "square.grid.2x2")
@@ -331,6 +354,16 @@ struct ProfileView: View {
             }
         }
         .padding(.top, 8)
+    }
+
+    private func eraseIDData() async {
+        do {
+            try await api.deleteIDData()
+            BGErrorToast.show("Your ID data was deleted.")
+            await load()
+        } catch {
+            BGErrorToast.show(APIError.reason(for: error))
+        }
     }
 
     private func load() async {
