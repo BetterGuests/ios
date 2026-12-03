@@ -8,6 +8,14 @@ struct MemberAPI: Sendable {
         try await get("api/v1/bookings", fixture: "fixture-bookings", as: BookingList.self).bookings
     }
 
+    func booking(id: String) async throws -> Booking {
+        if client.usesFixtures {
+            guard let match = try await bookings().first(where: { $0.id == id }) else { throw APIError.notFound }
+            return match
+        }
+        return try await get("api/v1/bookings/\(id)", fixture: "", as: Booking.self)
+    }
+
     func stay(bookingID: String) async throws -> TripStay? {
         let stay = try await get("api/v1/bookings/\(bookingID)/stay", fixture: "fixture-stays", as: StayPayload.self)
         return stay.match(bookingID: bookingID)
@@ -52,14 +60,6 @@ struct MemberAPI: Sendable {
         if session is SampleSession { return true }
         #endif
         return client.usesFixtures
-    }
-
-    func hostListings() async throws -> [HostListing] {
-        try await get("api/v1/hosting/listings", fixture: "fixture-host-listings", as: HostListingList.self).listings
-    }
-
-    func hostBookings() async throws -> [Booking] {
-        try await get("api/v1/hosting/bookings", fixture: "fixture-host-bookings", as: BookingList.self).bookings
     }
 
     func profile() async throws -> PublicProfile {

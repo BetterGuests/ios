@@ -1,9 +1,0 @@
-{
- "tiers": [
-  {"tier": "new", "label": "New guests", "percent": 0},
-  {"tier": "good", "label": "Good guests", "percent": 5},
-  {"tier": "great", "label": "Great guests", "percent": 10},
-  {"tier": "top", "label": "Top guests", "percent": 15}
- ],
- "max_percent": 20
-}

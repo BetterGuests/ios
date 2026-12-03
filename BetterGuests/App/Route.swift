@@ -6,10 +6,6 @@ enum Route: Hashable {
     case checkout(Booking)
     case review(String)
     case thread(Conversation)
-    case hosting
-    case hostListings
-    case hostDiscounts
-    case bookingRequests
     case map(String)
     case notifications
     case wishlist(String)

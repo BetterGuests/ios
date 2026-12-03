@@ -7,7 +7,6 @@ struct ProfileView: View {
     let api: MemberAPI
     let listing: (String) -> Listing?
     let openListing: (Listing) -> Void
-    let openHosting: (() -> Void)?
     let openNotifications: () -> Void
     let signOut: () -> Void
 
@@ -59,7 +58,6 @@ struct ProfileView: View {
                     }
                     section("Reviews") { reviews }
                         .id("reviews")
-                    section("Listings") { listings }
                     account.id("account")
                 }
                 .padding(.horizontal, Self.gutter)
@@ -295,27 +293,6 @@ struct ProfileView: View {
         }
     }
 
-    @ViewBuilder
-    private var listings: some View {
-        let owned = (profile?.listingIds ?? []).compactMap(listing)
-        if owned.isEmpty {
-            EmptyPanel(image: "house.webp", title: "No listings yet", actionLabel: "List your place") {
-                stub = "Listing a place is not in the app yet"
-            }
-        } else {
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(owned) { place in
-                        BGStayTile(title: place.title, images: place.cardPhotoURLs) { openListing(place) }
-                    }
-                }
-            }
-            .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
-            .scrollIndicators(.hidden)
-            .padding(.horizontal, -Self.gutter)
-        }
-    }
-
     private var account: some View {
         VStack(spacing: 0) {
             if notifications.unreadCount > 0 {
@@ -324,11 +301,6 @@ struct ProfileView: View {
                 }
             } else {
                 BGRow("Notifications", action: openNotifications) { Image(systemName: "bell") }
-            }
-            if let openHosting {
-                BGRow("Hosting", action: openHosting) {
-                    Image(systemName: "key")
-                }
             }
             BGRow(
                 profile?.verified == true ? "Update your ID" : "Verify your ID",

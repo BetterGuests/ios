@@ -82,6 +82,8 @@ private struct SidewaysDragFallback: ViewModifier {
     @State private var lock: Lock?
     @GestureState private var isTouching = false
 
+    private static let slop: CGFloat = 8
+
     private struct Lock {
         let start: CGPoint
         let isAcross: Bool
@@ -96,7 +98,7 @@ private struct SidewaysDragFallback: ViewModifier {
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: Swipe.slop, coordinateSpace: .global)
+        DragGesture(minimumDistance: Self.slop, coordinateSpace: .global)
             .updating($isTouching) { _, touching, _ in touching = true }
             .onChanged { drag in
                 if lock?.start != drag.startLocation {
