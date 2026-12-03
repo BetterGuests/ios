@@ -241,6 +241,9 @@ struct RootView: View {
         case .hostListings:
             HostListingsView(model: hosting, cover: cover, open: openOwnListing)
                 .background(BGColor.ground)
+        case .hostDiscounts:
+            HostDiscountsView(api: api)
+                .background(BGColor.ground)
         case .hosting:
             HostingView(
                 model: hosting,
@@ -248,6 +251,7 @@ struct RootView: View {
                 openReservation: { reservation = $0 },
                 openRequests: { push(.bookingRequests) },
                 openListing: openOwnListing,
+                openDiscounts: { push(.hostDiscounts) },
                 reload: { Task { await hosting.load(api: api, signedIn: true) } },
                 onBack: { paths[selection]?.removeLast() }
             )
@@ -400,6 +404,7 @@ struct RootView: View {
             reservation = match
         }
         if LaunchOptions.flag("hostlistings") { paths[selection] = [.hostListings] }
+        if LaunchOptions.flag("hostdiscounts") { paths[selection] = [.hostDiscounts] }
         if LaunchOptions.flag("wishlists") { selection = .wishlists }
         if let id = LaunchOptions.string("wishlist") {
             selection = .wishlists

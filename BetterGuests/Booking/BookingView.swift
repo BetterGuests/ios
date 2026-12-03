@@ -165,7 +165,8 @@ struct BookingView: View {
                 case .ready(let quote):
                     totals(
                         quote.line,
-                        stayCents: quote.stayCents,
+                        stayCents: quote.listedStayCents,
+                        discount: quote.discount,
                         cleaningFeeCents: quote.cleaningFeeCents,
                         totalCents: quote.totalCents
                     )
@@ -196,8 +197,17 @@ struct BookingView: View {
     }
 
     @ViewBuilder
-    private func totals(_ title: String, stayCents: Int, cleaningFeeCents: Int, totalCents: Int) -> some View {
+    private func totals(
+        _ title: String,
+        stayCents: Int,
+        discount: GuestDiscount? = nil,
+        cleaningFeeCents: Int,
+        totalCents: Int
+    ) -> some View {
         line(title, Money.format(cents: stayCents))
+        if let discount {
+            line(discount.line, discount.amount)
+        }
         if cleaningFeeCents > 0 {
             line("Cleaning fee", Money.format(cents: cleaningFeeCents))
         }
@@ -295,7 +305,7 @@ struct BookingView: View {
 
     private func loadQuote() async {
         guard let dates = stayDates else { return }
-        let found = try? await client.quote(listingID: listing.id, dates: dates)
+        let found = try? await client.quote(listingID: listing.id, dates: dates, token: await session.provider.token())
         guard !Task.isCancelled else { return }
         quoteReply = QuoteReply(dates: dates, quote: found)
     }

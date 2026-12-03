@@ -6,7 +6,9 @@
   },
   "arrival_minimum_nights": {
    "2026-12-27": 4
-  }
+  },
+  "guest_tier": "great",
+  "discount_percent": 10
  },
  "00000000-0000-4000-8000-000000000002": {
   "nightly_cents": {

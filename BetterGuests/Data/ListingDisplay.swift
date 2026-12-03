@@ -5,7 +5,6 @@ extension Listing {
     private static let newListingWindow: TimeInterval = 2 * 24 * 60 * 60
     private static let favoriteMinimumRating = 4.9
     private static let favoriteMinimumReviews = 5
-    private static let cashBackCapPercent = 25
 
     var place: String {
         [location.city, location.region ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -76,29 +75,6 @@ extension Listing {
         let total = price.nightlyCents * Self.sampleNights + cleaningFeeCents
         let fee = cleaningFeeCents > 0 ? " with cleaning fee" : ""
         return "\(Money.format(cents: total)) for \(Self.sampleNights) nights\(fee)"
-    }
-
-    var earnsMoneyBack: Bool {
-        guard let cashBack else { return true }
-        return !cashBack.isEmpty
-    }
-
-    var offeredBackCents: Int {
-        (cashBack ?? []).reduce(0) { $0 + $1.amountCents }
-    }
-
-    func moneyBackLimitCents(stayTotalCents: Int?) -> Int {
-        if cleaningFeeCents > 0 { return cleaningFeeCents }
-        guard let stayTotalCents, stayTotalCents > 0 else { return offeredBackCents }
-        return min(offeredBackCents, stayTotalCents * Self.cashBackCapPercent / 100)
-    }
-
-    func moneyBackCapNote(stayTotalCents: Int?) -> String? {
-        guard cleaningFeeCents == 0 else { return nil }
-        let limit = moneyBackLimitCents(stayTotalCents: stayTotalCents)
-        guard limit < offeredBackCents else { return nil }
-        let offered = Money.format(cents: offeredBackCents)
-        return "Bundles add up to \(offered). For this stay you can get \(Money.format(cents: limit)) back, \(Self.cashBackCapPercent)% of what you pay."
     }
 
     var photoURLs: [URL] { orderedPhotos.compactMap { PhotoLink.url($0.url) } }

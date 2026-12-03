@@ -4,6 +4,8 @@ import Foundation
 private struct SampleRates: Decodable {
     let nightlyCents: [String: Int]
     let arrivalMinimumNights: [String: Int]
+    let guestTier: String?
+    let discountPercent: Int?
 }
 
 extension APIClient {
@@ -28,13 +30,20 @@ extension APIClient {
         }
         let stayCents = nights.reduce(0) { $0 + $1.priceCents }
         let arrivalMinimum = rates?.arrivalMinimumNights.first { CalendarDay(iso: $0.key) == start }?.value
+        let percent = LaunchOptions.flag("signedin") ? rates?.discountPercent ?? 0 : 0
+        let discountCents = stayCents * percent / 100
+        let paidStayCents = stayCents - discountCents
         return Quote(
             nights: nights,
-            stayCents: stayCents,
+            stayCents: paidStayCents,
             cleaningFeeCents: listing.cleaningFeeCents,
-            totalCents: stayCents + listing.cleaningFeeCents,
+            totalCents: paidStayCents + listing.cleaningFeeCents,
             minimumNights: arrivalMinimum ?? max(listing.minimumNights ?? 1, 1),
-            currency: "USD"
+            currency: "USD",
+            stayBeforeDiscountCents: stayCents,
+            guestTier: percent > 0 ? rates?.guestTier : "",
+            discountPercent: percent,
+            discountCents: discountCents
         )
     }
 }

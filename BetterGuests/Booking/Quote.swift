@@ -17,12 +17,22 @@ struct Quote: Decodable, Equatable, Sendable {
     let totalCents: Int
     let minimumNights: Int
     let currency: String
+    var stayBeforeDiscountCents: Int? = nil
+    var guestTier: String? = nil
+    var discountPercent: Int? = nil
+    var discountCents: Int? = nil
+
+    var listedStayCents: Int { stayBeforeDiscountCents ?? stayCents }
+
+    var discount: GuestDiscount? {
+        GuestDiscount(tier: guestTier, percent: discountPercent, cents: discountCents)
+    }
 
     var line: String {
         let price = nights.first?.priceCents ?? 0
         let isEven = nights.allSatisfy { $0.priceCents == price }
         return isEven
-            ? StayLine.text(nightlyCents: price, stayCents: stayCents, nights: nights.count)
+            ? StayLine.text(nightlyCents: price, stayCents: listedStayCents, nights: nights.count)
             : StayLine.count(nights.count)
     }
 }

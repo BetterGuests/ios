@@ -55,10 +55,19 @@ struct Booking: Decodable, Identifiable, Hashable {
     let guestName: String?
     let guestVerified: Bool?
     var declineReason: String?
+    var discountPercent: Int? = nil
+    var discountCents: Int? = nil
+    var stayBeforeDiscountCents: Int? = nil
+    var guestTier: String? = nil
 
+    var discount: GuestDiscount? {
+        GuestDiscount(tier: guestTier, percent: discountPercent, cents: discountCents)
+    }
+    var guestTag: String? { GuestTier.tag(tier: guestTier, discount: discount) }
+    var listedStayCents: Int { stayBeforeDiscountCents ?? stayAmountCents }
     var stayAmountCents: Int { stayCents ?? nightlyPriceCents * nights }
     var stayLine: String {
-        StayLine.text(nightlyCents: nightlyPriceCents, stayCents: stayAmountCents, nights: nights)
+        StayLine.text(nightlyCents: nightlyPriceCents, stayCents: listedStayCents, nights: nights)
     }
     var isGuest: Bool { role != "host" }
     var host: String { hostName ?? "Your host" }

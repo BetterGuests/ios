@@ -13,6 +13,7 @@ struct HostingView: View {
     let openReservation: (Booking) -> Void
     let openRequests: () -> Void
     let openListing: (String?) -> Void
+    let openDiscounts: () -> Void
     let reload: () -> Void
     let onBack: (() -> Void)?
 
@@ -115,7 +116,10 @@ struct HostingView: View {
             .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
             .scrollIndicators(.hidden)
             .padding(.horizontal, -Self.gutter)
-            BGButton("Manage listings", variant: .link, size: .sm) { openListing(nil) }
+            HStack(spacing: 20) {
+                BGButton("Manage listings", variant: .link, size: .sm) { openListing(nil) }
+                BGButton("Guest discounts", variant: .link, size: .sm, action: openDiscounts)
+            }
         }
     }
 
@@ -170,6 +174,7 @@ struct HostingView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(booking.guest).font(BGFont.sans(16, weight: .semibold))
                 Text(Dates.shortRange(booking.startsOn, booking.endsOn)).font(BGFont.sans(14))
+                if let tag = booking.guestTag { GuestTierTag(text: tag) }
                 if showsListing {
                     Text(booking.listingTitle).font(BGFont.sans(13)).foregroundStyle(BGColor.ink2)
                 }

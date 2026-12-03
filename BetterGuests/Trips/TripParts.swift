@@ -155,7 +155,10 @@ struct TripMoneyPart: View {
             if card.steps.isEmpty {
                 TripLine(label: "Dates", value: booking.dateRange)
             }
-            TripLine(label: booking.stayLine, value: Money.format(cents: booking.stayAmountCents))
+            TripLine(label: booking.stayLine, value: Money.format(cents: booking.listedStayCents))
+            if let discount = booking.discount {
+                TripLine(label: discount.line, value: discount.amount)
+            }
             if let fee = booking.cleaningFeeCents, fee > 0 {
                 TripLine(
                     label: booking.isGuest ? "Cleaning fee, back with chore photos" : "Cleaning fee",

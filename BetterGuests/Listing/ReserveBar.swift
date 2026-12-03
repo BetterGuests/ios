@@ -40,6 +40,9 @@ struct ReserveBar: View {
                 nightly
             }
             muted("for \(StayLine.count(dates.nights)) · \(dates.summary)")
+            if case .ready(let quote) = quote, let discount = quote.discount {
+                muted("\(discount.line) \(discount.amount)")
+            }
         } else {
             if listing.price != nil { nightly }
             muted(dates.nights > 0 ? dates.summary : "Add dates")

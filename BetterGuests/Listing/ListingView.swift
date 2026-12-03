@@ -59,7 +59,6 @@ struct ListingView: View {
                         reviewsFailed: reviewsFailed,
                         summary: summary,
                         isRareFind: RareFind.applies(to: booked),
-                        stayTotalCents: stayTotalCents,
                         showsMessageHost: messageHost != nil,
                         isMessaging: isMessaging,
                         actions: actions
@@ -154,12 +153,6 @@ struct ListingView: View {
         return quoteReply.quote.map { .ready($0) } ?? .failed
     }
 
-    private var stayTotalCents: Int? {
-        guard selection.nights > 0 else { return nil }
-        if case .ready(let quote) = quote { return quote.stayCents }
-        return listing.price.map { $0.nightlyCents * selection.nights }
-    }
-
     private func startConversation() {
         guard let messageHost, !isMessaging else { return }
         if session.user == nil {
@@ -198,7 +191,7 @@ struct ListingView: View {
 
     private func loadQuote() async {
         guard let wanted = stayDates else { return }
-        let loaded = try? await client.quote(listingID: listing.id, dates: wanted)
+        let loaded = try? await client.quote(listingID: listing.id, dates: wanted, token: await session.provider.token())
         guard !Task.isCancelled else { return }
         quoteReply = (wanted, loaded)
     }

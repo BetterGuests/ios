@@ -70,6 +70,17 @@ struct GuestStepper: View {
     }
 
     private func round(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        StepperButton(symbol: symbol, label: label, enabled: enabled, action: action)
+    }
+}
+
+struct StepperButton: View {
+    let symbol: String
+    let label: String
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))

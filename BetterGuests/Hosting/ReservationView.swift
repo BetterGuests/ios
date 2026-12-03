@@ -109,6 +109,7 @@ struct ReservationView: View {
                         .font(BGFont.sans(14, weight: .medium))
                         .foregroundStyle(BGColor.bubbleSent)
                 }
+                if let tag = booking.guestTag { GuestTierTag(text: tag) }
                 if !isRequest {
                     Text(booking.status.reservationLabel(paymentStatus: booking.paymentStatus))
                         .font(BGFont.sans(14))
@@ -153,7 +154,10 @@ struct ReservationView: View {
     private var moneyCard: some View {
         let cleaning = booking.cleaningFeeCents ?? 0
         return VStack(spacing: 12) {
-            line(booking.stayLine, Money.format(cents: booking.stayAmountCents))
+            line(booking.stayLine, Money.format(cents: booking.listedStayCents))
+            if let discount = booking.discount {
+                line(discount.line, discount.amount)
+            }
             if cleaning > 0 {
                 line("Cleaning fee, refunded for chore photos you do not reject", Money.format(cents: cleaning))
             }

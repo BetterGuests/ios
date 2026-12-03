@@ -61,7 +61,7 @@ struct APIClient: Sendable {
         try await get("api/v1/listings/\(listingID)/booked-dates", fixture: "fixture-booked", as: BookedDates.self).booked
     }
 
-    func quote(listingID: String, dates: StayDates) async throws -> Quote {
+    func quote(listingID: String, dates: StayDates, token: String? = nil) async throws -> Quote {
         #if DEBUG
         if usesFixtures { return try await sampleQuote(listingID: listingID, dates: dates) }
         #endif
@@ -71,6 +71,7 @@ struct APIClient: Sendable {
                 URLQueryItem(name: "starts_on", value: dates.startsOn),
                 URLQueryItem(name: "ends_on", value: dates.endsOn),
             ],
+            token: token,
             fixture: "",
             as: Quote.self
         )

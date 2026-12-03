@@ -19,7 +19,6 @@ struct ListingDetails: View {
     let reviewsFailed: Bool
     let summary: ReviewSummaryReply?
     let isRareFind: Bool
-    let stayTotalCents: Int?
     var showsMessageHost = true
     var isMessaging = false
     let actions: ListingActions
@@ -37,9 +36,6 @@ struct ListingDetails: View {
             host.id(ListingSection.host)
             divider
             VStack(spacing: BGSpace.control) {
-                if listing.earnsMoneyBack {
-                    MoneyBackCard(listing: listing, stayTotalCents: stayTotalCents, show: actions.show)
-                }
                 houseRules
             }
             .id(ListingSection.money)
@@ -314,30 +310,11 @@ struct ListingDetails: View {
         }
     }
 
-    private var moneyBackTotal: String {
-        Money.format(cents: listing.moneyBackLimitCents(stayTotalCents: stayTotalCents))
-    }
-
     private var thingsToKnow: some View {
         section("Things to know") {
             Text("Safety and access").font(BGFont.sans(16, weight: .semibold))
             fact("person.text.rectangle", "ID required for guests")
             ForEach(HouseRules.safetyFacts(listing.amenityLabels), id: \.self) { fact("checkmark", $0) }
-            if listing.earnsMoneyBack {
-                let paysCleaningFee = listing.cleaningFeeCents > 0
-                Text("Money back").font(BGFont.sans(16, weight: .semibold)).padding(.top, BGSpace.control)
-                fact("dollarsign.circle", paysCleaningFee
-                    ? "Get your \(moneyBackTotal) cleaning fee back"
-                    : "Get up to \(moneyBackTotal) back")
-                fact("checkmark", paysCleaningFee
-                    ? "Your host keeps the share for a missed chore"
-                    : "Optional, no penalty")
-                fact("calendar", "Send photos within 24 hours of checkout")
-                BGButton("Task policy", variant: .link, size: .md, systemImage: "doc.text") {
-                    actions.openPage(.taskPolicy)
-                }
-                .padding(.leading, -4)
-            }
         }
     }
 

@@ -92,6 +92,7 @@ struct SwipeRequestCard: View {
                 .font(BGFont.sans(13, weight: .medium))
                 .foregroundStyle(BGColor.bubbleSent)
             }
+            if let tag = request.guestTag { GuestTierTag(text: tag) }
             if let reviews = reputation.reviews {
                 GuestRatingLine(reviews: reviews, guestName: request.guest)
             }
