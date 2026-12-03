@@ -47,37 +47,15 @@ struct ReserveBar: View {
             if listing.price != nil { nightly }
             muted(dates.nights > 0 ? dates.summary : "Add dates")
         }
-        if dates.start != nil {
-            Label("Free cancellation", systemImage: "checkmark")
-                .font(BGFont.sans(13))
-                .labelStyle(CompactLabelStyle())
-                .padding(.vertical, 4)
-                .padding(.leading, 10)
-                .padding(.trailing, 12)
-                .background(BGColor.sunken, in: Capsule())
-                .padding(.top, 4)
-                .padding(.leading, -8)
-        }
     }
 
     private var nightly: some View {
         let price = Money.wholeDollars(cents: listing.price?.nightlyCents ?? 0)
-        let fee = listing.cleaningFeeCents
-        let cleaning = fee > 0 ? " + \(Money.format(cents: fee)) cleaning" : ""
-        return (Text(price).font(BGFont.sans(16, weight: .semibold)) + Text(" night\(cleaning)"))
+        return (Text(price).font(BGFont.sans(16, weight: .semibold)) + Text(" night"))
             .font(BGFont.sans(16))
     }
 
     private func muted(_ text: String) -> some View {
         Text(text).font(BGFont.sans(14)).foregroundStyle(BGColor.ink2)
-    }
-}
-
-private struct CompactLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon
-            configuration.title
-        }
     }
 }

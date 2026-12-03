@@ -4,23 +4,14 @@ enum Verdict: Equatable, Sendable {
     case approve, deny
 }
 
-enum PhotoDecision: String, Encodable, Sendable {
-    case approve, reject
-}
-
 struct DeclineRequest: Encodable {
     let reason: String
-}
-
-struct PhotoReviewRequest: Encodable {
-    let decision: PhotoDecision
-    let note: String
 }
 
 extension MemberAPI {
     func hostRequests() async throws -> [Booking] {
         if client.usesFixtures {
-            return try await hostBookings().filter { $0.status == .requested && $0.paymentStatus == "authorized" }
+            return try await hostBookings().filter { $0.status == .requested }
         }
         return try await get("api/v1/hosting/booking-requests", fixture: "", as: BookingList.self).bookings
     }
@@ -57,17 +48,6 @@ extension MemberAPI {
         }
     }
 
-    func reviewPhoto(submissionID: String, decision: PhotoDecision, note: String) async throws {
-        try requireSignIn()
-        if isSample { return }
-        try await client.send(
-            .post,
-            "api/v1/cashback/submissions/\(submissionID)/review",
-            body: PhotoReviewRequest(decision: decision, note: note),
-            token: await session.token()
-        )
-    }
-
     func guestReviews(bookingID: String) async throws -> GuestReviews {
         if client.usesFixtures {
             let all = try await get("", fixture: "fixture-guest-reviews", as: [String: GuestReviews].self)
@@ -92,8 +72,7 @@ extension MemberAPI {
 extension Booking {
     func answered(_ verdict: Verdict, reason: String?) -> Booking {
         var copy = self
-        copy.status = verdict == .approve ? .pending : .declined
-        if verdict == .approve { copy.paymentStatus = "succeeded" }
+        copy.status = verdict == .approve ? .confirmed : .declined
         copy.declineReason = reason
         return copy
     }

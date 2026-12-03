@@ -13,7 +13,6 @@ struct Quote: Decodable, Equatable, Sendable {
 
     let nights: [Night]
     let stayCents: Int
-    let cleaningFeeCents: Int
     let totalCents: Int
     let minimumNights: Int
     let currency: String

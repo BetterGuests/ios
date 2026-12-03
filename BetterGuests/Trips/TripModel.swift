@@ -12,7 +12,6 @@ final class TripModel {
     private(set) var booking: Booking
     private(set) var stay: TripStay?
     private(set) var reviews: BookingReviews?
-    private(set) var cashback: TripCashback?
     private(set) var cancellation: CancellationOptions?
     private(set) var detailsFailed = false
     private(set) var cancellationFailed = false
@@ -24,14 +23,13 @@ final class TripModel {
     @ObservationIgnored let api: MemberAPI
 
     static let refreshInterval = Duration.seconds(60)
-    private static let cashbackPhases = ["check_in_open", "checked_in", "checked_out", "completed"]
 
     init(booking: Booking, api: MemberAPI) {
         self.booking = booking
         self.api = api
     }
 
-    var isAwaitingAnswer: Bool { booking.status == .requested || booking.status == .pending }
+    var isAwaitingAnswer: Bool { booking.status == .requested }
     var isCalledOff: Bool { booking.status == .declined || booking.status == .cancelled }
 
     func card(now: Date = .now) -> TripCardModel {
@@ -49,7 +47,6 @@ final class TripModel {
         if isCalledOff {
             stay = nil
             reviews = nil
-            cashback = nil
             detailsFailed = false
             return
         }
@@ -72,10 +69,6 @@ final class TripModel {
                 detailsFailed = true
             }
         }
-        if booking.isGuest, Self.cashbackPhases.contains(phase),
-           let latest = try? await api.cashback(bookingID: booking.id) {
-            cashback = latest
-        }
     }
 
     func loadCancellation() async {
@@ -88,7 +81,7 @@ final class TripModel {
         } catch {
             if cancellation == nil && !cancellationFailed {
                 cancellationFailed = true
-                BGErrorToast.show("Refund details didn’t load.")
+                BGErrorToast.show("Cancellation details didn’t load.")
             }
         }
     }

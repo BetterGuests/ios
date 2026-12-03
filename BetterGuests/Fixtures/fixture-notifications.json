@@ -1,4 +1,0 @@
-{"unread_count": 2, "notifications": [
- {"id": "n1", "booking_id": "b-past", "role": "guest", "kind": "cashback_paid", "title": "$37.50 is on its way back to you", "body": "", "created_at": "2026-12-01T10:00:00Z"},
- {"id": "n2", "booking_id": "b-past", "role": "guest", "kind": "review_published", "title": "Your review is up", "body": "", "created_at": "2026-12-01T10:00:00Z"}
-]}

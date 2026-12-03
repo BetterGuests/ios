@@ -32,7 +32,7 @@ struct Conversation: Decodable, Identifiable, Hashable {
     var stayLine: String {
         guard let stay else { return "No dates yet" }
         let labels = [
-            "requested": "Requested", "pending": "Awaiting payment", "confirmed": "Confirmed",
+            "requested": "Requested", "confirmed": "Confirmed",
             "completed": "Completed", "cancelled": "Canceled", "declined": "Declined",
         ]
         return "\(Dates.shortRange(stay.startsOn, stay.endsOn)) · \(labels[stay.status] ?? stay.status)"

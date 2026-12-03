@@ -305,7 +305,6 @@ struct ListingDetails: View {
             if showsMessageHost {
                 BGButton("Message host", size: .md, isLoading: isMessaging, action: actions.messageHost)
                     .padding(.top, 8)
-                muted("Keep payments on Better Guests.")
             }
         }
     }

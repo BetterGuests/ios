@@ -29,7 +29,8 @@ struct BookingView: View {
     @State private var quoteAttempt = 0
     @State private var editor = LaunchOptions.string("editor").flatMap(BookingEditor.init(rawValue:))
     @State private var asksSignIn = false
-    @State private var stub: String?
+    @State private var isSending = false
+    @State private var isRequested = false
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
 
@@ -64,11 +65,6 @@ struct BookingView: View {
         return StayLine.tooShort(nights: selection.nights, minimum: required)
     }
 
-    private var cleaningFeeCents: Int {
-        if case .ready(let quote) = quote { return quote.cleaningFeeCents }
-        return listing.cleaningFeeCents
-    }
-
     private var isBookable: Bool {
         guard let start = selection.start, let end = selection.end, listing.price != nil else { return false }
         if case .loading = quote { return false }
@@ -80,31 +76,23 @@ struct BookingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BGTopBar("Confirm and pay", onBack: { dismiss() }, isClose: true)
+            BGTopBar("Request to book", onBack: { dismiss() }, isClose: true)
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: BGSpace.control) {
-                        stayCard
-                        priceCard
-                        paymentCard.id("payment")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, BGSpace.card)
+            ScrollView {
+                VStack(spacing: BGSpace.control) {
+                    stayCard
+                    priceCard
+                    requestCard
                 }
-                .scrollIndicators(.hidden)
-                .task {
-                    guard LaunchOptions.string("scroll") == "payment" else { return }
-                    try? await Task.sleep(for: .milliseconds(600))
-                    proxy.scrollTo("payment", anchor: .bottom)
-                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, BGSpace.card)
             }
+            .scrollIndicators(.hidden)
         }
         .background(BGColor.ground)
         .sheet(item: $editor) { editorSheet($0).presentationDragIndicator(.visible) }
         .signInNotice(isPresented: $asksSignIn)
-        .stubNotice($stub)
         .task { await loadAvailability() }
         .errorToast(availabilityFailed ? "We could not check which dates are taken." : nil)
         .task(id: QuoteRequest(dates: stayDates, attempt: quoteAttempt)) { await loadQuote() }
@@ -125,16 +113,6 @@ struct BookingView: View {
                 }
                 Spacer(minLength: 0)
             }
-            block("Cancellation") {
-                if let start = selection.start {
-                    let note = CancellationNote(checkIn: start)
-                    Text("\(note.lead) \(Text(note.strong).font(BGFont.sans(14, weight: .semibold))).")
-                        .font(BGFont.sans(14))
-                }
-                Text(cancellationTerms)
-                    .font(BGFont.sans(13))
-                    .foregroundStyle(BGColor.ink2)
-            }
             changeable("Dates", value: selection.end == nil ? "Add dates" : selection.summary, label: "Change dates") {
                 editor = .dates
             }
@@ -144,13 +122,6 @@ struct BookingView: View {
         .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
         .liftedCard(radius: BGRadius.card)
-    }
-
-    private var cancellationTerms: String {
-        let half = cleaningFeeCents > 0
-            ? "of the nightly price back, plus the whole cleaning fee"
-            : "back"
-        return "Your host has 12 hours to answer. Full refund if you cancel within 4 hours of approval, or 5 or more days before check-in. After that you get half \(half). No automatic refund after check-in. Entry details show once free cancellation has ended."
     }
 
     private var priceCard: some View {
@@ -167,7 +138,6 @@ struct BookingView: View {
                         quote.line,
                         stayCents: quote.listedStayCents,
                         discount: quote.discount,
-                        cleaningFeeCents: quote.cleaningFeeCents,
                         totalCents: quote.totalCents
                     )
                 case .failed:
@@ -175,8 +145,7 @@ struct BookingView: View {
                     totals(
                         StayLine.text(nightlyCents: price.nightlyCents, stayCents: stayCents, nights: selection.nights),
                         stayCents: stayCents,
-                        cleaningFeeCents: listing.cleaningFeeCents,
-                        totalCents: stayCents + listing.cleaningFeeCents
+                        totalCents: stayCents
                     )
                 }
                 if let tooShort {
@@ -201,42 +170,38 @@ struct BookingView: View {
         _ title: String,
         stayCents: Int,
         discount: GuestDiscount? = nil,
-        cleaningFeeCents: Int,
         totalCents: Int
     ) -> some View {
         line(title, Money.format(cents: stayCents))
         if let discount {
             line(discount.line, discount.amount)
         }
-        if cleaningFeeCents > 0 {
-            line("Cleaning fee", Money.format(cents: cleaningFeeCents))
-        }
         BGDivider()
         line("Total USD", Money.format(cents: totalCents), weight: .semibold)
-        if cleaningFeeCents > 0 {
-            Text("Send a photo of each chore within 24 hours of checkout to get the cleaning fee back. Your host keeps the share for missing or rejected photos.")
-                .font(BGFont.sans(13))
-                .foregroundStyle(BGColor.ink2)
-        }
     }
 
-    private var paymentCard: some View {
+    private var requestCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Payment method")
+            Text(isRequested ? "Requested" : "Your request")
                 .font(BGFont.sans(16, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
-            BGBanner(message: "Card payments are not in the app yet. Nothing is charged or held.")
-            Text("The total is held when you book. Charged only if your host approves; otherwise the hold is released.")
+            Text(isRequested
+                ? "\(listing.title) is waiting on your host. Find it in Trips."
+                : "Your host confirms your request, then you pay the host directly.")
                 .font(BGFont.sans(13))
                 .foregroundStyle(BGColor.ink2)
-            BGButton("Confirm and pay", size: .md, fullWidth: true) {
-                if session.user == nil {
-                    asksSignIn = true
-                } else {
-                    stub = "Booking and payment are not connected yet. No request was sent."
+            if isRequested {
+                BGButton("Done", size: .md, fullWidth: true) { dismiss() }
+            } else {
+                BGButton("Request", size: .md, isLoading: isSending, fullWidth: true) {
+                    if session.user == nil {
+                        asksSignIn = true
+                    } else {
+                        Task { await sendRequest() }
+                    }
                 }
+                .disabled(!isBookable || isSending)
             }
-            .disabled(!isBookable)
         }
         .foregroundStyle(BGColor.ink)
         .padding(BGSpace.control)
@@ -300,6 +265,26 @@ struct BookingView: View {
             .presentationDetents([.fraction(0.65), .large])
             .presentationBackground(BGColor.ground)
             .presentationCornerRadius(BGRadius.sheet)
+        }
+    }
+
+    private func sendRequest() async {
+        guard let dates = stayDates, !isSending else { return }
+        isSending = true
+        defer { isSending = false }
+        let total: Int? = if case .ready(let quote) = quote { quote.totalCents } else { nil }
+        let request = BookingRequest(
+            listingId: listing.id,
+            startsOn: dates.startsOn,
+            endsOn: dates.endsOn,
+            expectedTotalCents: total
+        )
+        do {
+            try await client.requestBooking(request, token: await session.provider.token())
+            isRequested = true
+        } catch is CancellationError {
+        } catch {
+            BGErrorToast.show(APIError.reason(for: error))
         }
     }
 

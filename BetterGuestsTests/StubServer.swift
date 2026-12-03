@@ -72,11 +72,11 @@ struct TokenSession: SessionProvider {
 }
 
 enum Sample {
-    static func bookingJSON(status: String, payment: String = "authorized") -> String {
+    static func bookingJSON(status: String) -> String {
         """
-        {"id":"b1","listing_id":"l1","status":"\(status)","payment_status":"\(payment)","role":"host",
+        {"id":"b1","listing_id":"l1","status":"\(status)","role":"host",
         "starts_on":"2026-12-12T00:00:00Z","ends_on":"2026-12-15T00:00:00Z","nights":3,
-        "nightly_price_cents":10000,"stay_cents":30000,"cleaning_fee_cents":0,"total_cents":30000,
+        "nightly_price_cents":10000,"stay_cents":30000,"total_cents":30000,
         "listing_title":"Quiet Loft","guest_name":"Jordan","guest_verified":true,"currency":"usd"}
         """
     }

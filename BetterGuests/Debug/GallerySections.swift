@@ -102,12 +102,12 @@ struct RowsSection: View {
                 BGRow("Check-in", sub: "After 3:00 PM", action: {}) {
                     Image(systemName: "key")
                 }
-                BGRow("Cash back", value: "$150", tone: .green)
+                BGRow("Taxes", value: "$150", tone: .green)
                 BGRow("Total", value: "$1,480", tone: .serif)
             }
-            BGBanner(title: "Free cancellation", message: "Until 3:00 PM on Dec 4.")
+            BGBanner(title: "Check-in", message: "From 3:00 PM on Dec 4.")
             BGBanner(.success, message: "Your ID is verified.")
-            BGBanner(.error, title: "Payment failed", message: "Try another card.")
+            BGBanner(.error, title: "Request failed", message: "Try again.")
         }
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 struct TripActions {
     var showListing: (Listing) -> Void
     var message: () async -> Void
-    var checkout: (Booking, CheckoutEntry) -> Void
+    var checkout: (Booking) -> Void
     var review: (String) -> Void
 }
 
@@ -15,13 +15,9 @@ struct TripDetailView: View {
     @State private var model: TripModel
     @State private var isMessaging = false
     @State private var confirmsWithdraw = false
-    @State private var stub: String?
     @State private var now = Date.now
     @Environment(RealtimeClient.self) private var realtime
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-
-    private static let verifyPage = URL(string: "https://better-guests.com/verify")
 
     init(booking: Booking, api: MemberAPI, listing: Listing?, actions: TripActions) {
         self.listing = listing
@@ -68,7 +64,6 @@ struct TripDetailView: View {
         .solidStatusBar()
         .background(BGColor.ground)
         .toolbar(.hidden, for: .navigationBar)
-        .stubNotice($stub)
         .modifier(PlainConfirmation(
             isPresented: $confirmsWithdraw,
             title: "Cancel this request?",
@@ -137,7 +132,6 @@ struct TripDetailView: View {
                         Task { await model.loadDetails() }
                     }
                 }
-                cashBack
             }
             if !model.isAwaitingAnswer { CancellationSection(model: model) }
         }
@@ -148,39 +142,17 @@ struct TripDetailView: View {
     }
 
     @ViewBuilder
-    private var cashBack: some View {
-        let phase = model.stay?.phase ?? ""
-        if ["checked_in", "checked_out", "completed"].contains(phase) {
-            BGButton("Cash back photos", variant: .secondary, size: .md, fullWidth: true) {
-                actions.checkout(booking, .photos)
-            }
-        } else if phase == "check_in_open", let trip = model.cashback, trip.canEarn || !trip.verified, trip.maximumCents > 0 {
-            BGButton(LocalizedStringKey("Get up to \(Money.format(cents: trip.maximumCents)) back"), variant: .link, size: .md) {
-                actions.checkout(booking, .photos)
-            }
-            .frame(maxWidth: .infinity)
-        } else if model.isAwaitingAnswer, booking.guestVerified != true {
-            BGButton("Verify your ID to earn money back", variant: .link, size: .md) {
-                if let page = Self.verifyPage { openURL(page) }
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    @ViewBuilder
     private func action(_ action: TripAction) -> some View {
         switch action {
         case .none:
             EmptyView()
-        case .pay:
-            primary("Pay to confirm") { stub = "Payments are not in the app yet. You were not charged." }
         case .checkIn:
             BGButton("Check in", variant: .accent, size: .md, isLoading: model.busy == .checkingIn, fullWidth: true) {
                 Task { await model.checkIn() }
             }
         case .checkout:
             primary(model.stay?.phase == "checked_out" ? "Finish checkout" : "Start checkout") {
-                actions.checkout(booking, .checkout)
+                actions.checkout(booking)
             }
         case .review:
             primary("Leave a review") { actions.review(booking.id) }

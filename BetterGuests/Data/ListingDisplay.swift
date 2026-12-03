@@ -68,13 +68,10 @@ extension Listing {
         return String(createdAt.prefix(4))
     }
 
-    var cleaningFeeCents: Int { price?.cleaningFeeCents ?? 0 }
-
     var tilePrice: String? {
         guard let price else { return nil }
-        let total = price.nightlyCents * Self.sampleNights + cleaningFeeCents
-        let fee = cleaningFeeCents > 0 ? " with cleaning fee" : ""
-        return "\(Money.format(cents: total)) for \(Self.sampleNights) nights\(fee)"
+        let total = price.nightlyCents * Self.sampleNights
+        return "\(Money.format(cents: total)) for \(Self.sampleNights) nights"
     }
 
     var photoURLs: [URL] { orderedPhotos.compactMap { PhotoLink.url($0.url) } }

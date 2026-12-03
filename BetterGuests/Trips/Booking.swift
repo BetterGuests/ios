@@ -5,17 +5,16 @@ struct BookingList: Decodable {
 }
 
 enum BookingStatus: String, Decodable {
-    case requested, declined, pending, confirmed, cancelled, completed
+    case requested, declined, confirmed, cancelled, completed
 
     init(from decoder: Decoder) throws {
         let value = try decoder.singleValueContainer().decode(String.self)
         self = BookingStatus(rawValue: value) ?? .requested
     }
 
-    func reservationLabel(paymentStatus: String?) -> String {
+    var reservationLabel: String {
         switch self {
         case .requested: "Waiting for your answer"
-        case .pending: ["authorized", "succeeded"].contains(paymentStatus ?? "") ? "Request approved" : "Waiting for payment"
         case .declined: "Request denied"
         case .cancelled: "Booking cancelled"
         case .confirmed: "Confirmed"
@@ -26,7 +25,6 @@ enum BookingStatus: String, Decodable {
     var tripLabel: String {
         switch self {
         case .requested: "Waiting for the host"
-        case .pending: "Ready to pay"
         case .confirmed: "Confirmed"
         case .completed: "Finished"
         case .declined: "Declined"
@@ -39,14 +37,12 @@ struct Booking: Decodable, Identifiable, Hashable {
     let id: String
     let listingId: String
     var status: BookingStatus
-    var paymentStatus: String?
     let role: String
     let startsOn: String
     let endsOn: String
     let nights: Int
     let nightlyPriceCents: Int
     let stayCents: Int?
-    let cleaningFeeCents: Int?
     let totalCents: Int
     let listingTitle: String
     let listingCity: String?
@@ -76,15 +72,7 @@ struct Booking: Decodable, Identifiable, Hashable {
         [listingCity, listingRegion].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
     var dateRange: String { "\(Dates.day(startsOn)) to \(Dates.day(endsOn))" }
-    var isOpen: Bool { [.requested, .pending, .confirmed].contains(status) }
-    var totalLabel: String {
-        if status == .cancelled || status == .declined { return "Total" }
-        switch paymentStatus {
-        case "succeeded": return "Total paid"
-        case "authorized": return "Total on hold"
-        default: return "Total"
-        }
-    }
+    var isOpen: Bool { [.requested, .confirmed].contains(status) }
 }
 
 struct TripGroups {

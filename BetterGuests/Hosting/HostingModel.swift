@@ -14,70 +14,6 @@ struct HostListing: Decodable, Identifiable, Hashable {
     var isPublished: Bool { status == "published" }
 }
 
-struct HostCashback: Decodable {
-    struct Task: Decodable, Identifiable {
-        let key: String
-        let label: String
-        let hint: String?
-        var status: String
-        let note: String?
-        let photoUrl: String?
-        let submissionId: String?
-
-        var id: String { key }
-        var isWaiting: Bool { status == "checking" }
-    }
-
-    struct Bundle: Decodable {
-        let key: String
-        let label: String
-        var tasks: [Task]
-    }
-
-    let bookingId: String
-    let earnedCents: Int
-    let expectedCents: Int
-    let capCents: Int
-    let cleaningFeeCents: Int?
-    let settlesAt: String
-    let settlementStatus: String?
-    let cashbackRefund: String?
-    var bundles: [Bundle]
-
-    var moneyBackName: String { (cleaningFeeCents ?? 0) > 0 ? "Cleaning fee" : "Cash back" }
-    var isSettled: Bool { settlementStatus == "settled" }
-
-    var isUndelivered: Bool { cashbackRefund == "pending" || cashbackRefund == "failed" }
-
-    var outcome: String {
-        guard isSettled else { return "on track" }
-        return isUndelivered ? "not yet delivered" : "returned"
-    }
-
-    var shownCents: Int { isSettled && !isUndelivered ? earnedCents : expectedCents }
-
-    func marking(taskKey: String, decision: PhotoDecision) -> HostCashback {
-        var copy = self
-        for bundle in copy.bundles.indices {
-            for task in copy.bundles[bundle].tasks.indices where copy.bundles[bundle].tasks[task].key == taskKey {
-                copy.bundles[bundle].tasks[task].status = decision == .approve ? "approved" : "rejected"
-            }
-        }
-        return copy
-    }
-
-    var isReviewOpen: Bool {
-        guard !isSettled, let deadline = Dates.instant(settlesAt) else { return false }
-        return deadline > .now
-    }
-
-    var waiting: [(bundle: String, task: Task)] {
-        bundles.flatMap { bundle in
-            bundle.tasks.filter(\.isWaiting).map { (bundle.label, $0) }
-        }
-    }
-}
-
 @MainActor
 @Observable
 final class HostingModel {
@@ -94,7 +30,7 @@ final class HostingModel {
     }
 
     var stays: [Booking] {
-        bookings.filter { [.pending, .confirmed, .completed].contains($0.status) }
+        bookings.filter { [.confirmed, .completed].contains($0.status) }
     }
 
     func apply(_ booking: Booking) {

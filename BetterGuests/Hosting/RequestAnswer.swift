@@ -19,7 +19,7 @@ enum RequestAnswer {
 
     static func notice(_ verdict: Verdict, guest: String) -> String {
         switch verdict {
-        case .approve: "Approved. \(guest) can pay now."
+        case .approve: "Approved. \(guest) is booked."
         case .deny: "Request from \(guest) denied."
         }
     }
@@ -30,7 +30,7 @@ enum RequestAnswer {
 
     static func lede(waiting: Int) -> String {
         if waiting == 0 { return "No requests waiting." }
-        return "\(waiting) \(waiting == 1 ? "request" : "requests") waiting. Guests are not charged until you approve."
+        return "\(waiting) \(waiting == 1 ? "request" : "requests") waiting."
     }
 
     static func queue(_ requests: [Booking], skipped: [String]) -> [Booking] {
@@ -49,35 +49,5 @@ enum Swipe {
     static func verdict(offset: CGFloat, width: CGFloat) -> Verdict? {
         guard width > 0, abs(offset) >= min(maximumCommit, width * commitShare) else { return nil }
         return offset > 0 ? .approve : .deny
-    }
-}
-
-enum PhotoReview {
-    static let maximumNote = 500
-    static let noteRequired = "Tell your guest why."
-
-    static func result(_ decision: PhotoDecision, chargesCleaningFee: Bool) -> String {
-        switch decision {
-        case .approve: "Accepted."
-        case .reject:
-            chargesCleaningFee
-                ? "Rejected. You keep this share of the cleaning fee."
-                : "Rejected. This photo will not pay cash back."
-        }
-    }
-
-    static func describe(_ error: any Error) -> String {
-        let fallback = "Something went wrong. Try again."
-        guard let error = error as? APIError else { return fallback }
-        switch error.status {
-        case 503: return "Photo upload is not ready yet. Try again later."
-        case 401: return "Please sign in to see this."
-        case 404: return "We could not find this booking."
-        case 403: return "You do not have access to this."
-        case let status? where status < 500:
-            return error.serverMessage.map(APIError.sentence) ?? fallback
-        default:
-            return error == .offline ? "You are offline. Try again." : fallback
-        }
     }
 }

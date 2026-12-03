@@ -488,8 +488,7 @@ struct MapSearchView: View {
     }
 
     private func card(_ listing: Listing) -> some View {
-        let fee = listing.cleaningFeeCents
-        return BGListingCard(
+        BGListingCard(
             title: listing.title,
             images: listing.cardPhotoURLs,
             meta: "\(listing.location.city) · \(listing.bedsLabel)",
@@ -497,7 +496,7 @@ struct MapSearchView: View {
             reviewCount: listing.rating?.count ?? 0,
             isNew: listing.isNew,
             price: listing.price.map { Money.wholeDollars(cents: $0.nightlyCents) },
-            priceUnit: fee > 0 ? "night + \(Money.format(cents: fee)) cleaning fee" : "night",
+            priceUnit: "night",
             badge: listing.badge,
             isFavorite: wishlists.isSaved(listing.id),
             onFavoriteToggle: {

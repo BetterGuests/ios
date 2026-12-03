@@ -13,8 +13,6 @@ struct RootView: View {
     @State private var hosting = HostingModel()
     @State private var profilePhoto: UIImage?
     @State private var realtime = RealtimeClient()
-    @State private var cashBackWin: CashBackWin?
-    @State private var shownWins: Set<String> = []
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
@@ -46,19 +44,6 @@ struct RootView: View {
                 .environment(wishlists)
         }
         .overlay(alignment: .bottom) { wishlistNotice }
-        .overlay {
-            if let win = cashBackWin {
-                CashBackCelebrationView(
-                    win: win,
-                    close: { closeCashBack(win) },
-                    readReview: {
-                        closeCashBack(win)
-                        push(.review(win.bookingID))
-                    }
-                )
-            }
-        }
-        .task(id: session.user) { await watchForCashBack() }
         .environment(session)
         .environment(wishlists)
         .environment(realtime)
@@ -88,8 +73,6 @@ struct RootView: View {
         }
         .onChange(of: session.user) {
             if session.user == nil {
-                cashBackWin = nil
-                shownWins = []
                 realtime.reset()
                 MessageDrafts.clear()
                 paths = [:]
@@ -219,12 +202,12 @@ struct RootView: View {
                 actions: TripActions(
                     showListing: { push(.listing($0)) },
                     message: { await messageAbout(booking) },
-                    checkout: { push(.checkout($0, $1)) },
+                    checkout: { push(.checkout($0)) },
                     review: { push(.review($0)) }
                 )
             )
-        case .checkout(let booking, let entry):
-            CheckoutView(bookingID: booking.id, api: api, entry: entry)
+        case .checkout(let booking):
+            CheckoutView(bookingID: booking.id, api: api)
                 .toolbar(.hidden, for: .tabBar)
         case .review(let bookingID):
             ReviewView(bookingID: bookingID, api: api)
@@ -325,30 +308,6 @@ struct RootView: View {
         }
     }
 
-    private func checkForCashBack() async {
-        guard session.user != nil, let items = try? await api.notifications() else { return }
-        if cashBackWin == nil {
-            cashBackWin = CashBackWin.pick(items, shown: shownWins)
-            if let cashBackWin { shownWins.insert(cashBackWin.id) }
-        }
-    }
-
-    private func watchForCashBack() async {
-        guard session.user != nil else { return }
-        let api = api
-        let events = realtime.events(api)
-        await checkForCashBack()
-        for await event in events where event == .ready || event == .other("notification") {
-            await checkForCashBack()
-        }
-    }
-
-    private func closeCashBack(_ win: CashBackWin) {
-        cashBackWin = nil
-        let api = api
-        Task { try? await api.markNotificationRead(id: win.id) }
-    }
-
     private func openReservation(id: String) async {
         if let match = try? await api.hostBookings().first(where: { $0.id == id }) {
             reservation = match
@@ -392,11 +351,9 @@ struct RootView: View {
             paths[selection] = [.listing(match)]
         }
         if let id = LaunchOptions.string("trip") { await openTrip(id: id) }
-        for (key, entry) in [("checkout", CheckoutEntry.checkout), ("photos", .photos)] {
-            if let id = LaunchOptions.string(key),
-               let match = try? await api.bookings().first(where: { $0.id == id }) {
-                paths[selection] = [.checkout(match, entry)]
-            }
+        if let id = LaunchOptions.string("checkout"),
+           let match = try? await api.bookings().first(where: { $0.id == id }) {
+            paths[selection] = [.checkout(match)]
         }
         if let id = LaunchOptions.string("review") { paths[selection] = [.review(id)] }
         if let id = LaunchOptions.string("reservation"),

@@ -7,8 +7,6 @@ struct HomeTrustCards: View {
     private static let gutter: CGFloat = 16
     private static let cards = [
         (art: "trust-verified-shield.png", title: "One ID check, good for a year", action: "ID verification", guide: Guide.verification),
-        (art: "trust-cash-stack.webp", title: "Cash back at checkout", action: "How cashback works", guide: Guide.cashback),
-        (art: "trust-scales.webp", title: "Photo review", action: "How photo review works", guide: Guide.disputes),
     ]
 
     var body: some View {

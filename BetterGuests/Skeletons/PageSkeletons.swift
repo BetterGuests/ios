@@ -150,38 +150,6 @@ struct HostListingCardSkeleton: View {
     }
 }
 
-struct ChorePhotosSkeleton: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: BGSpace.control) {
-            SkeletonText(width: 140, line: 28)
-            VStack(alignment: .leading, spacing: 0) {
-                SkeletonText(line: 19)
-                SkeletonText(width: 220, line: 19)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                BGSkeleton(height: nil, radius: BGRadius.photo)
-                    .aspectRatio(4 / 3, contentMode: .fit)
-                VStack(alignment: .leading, spacing: 10) {
-                    SkeletonText(width: 160, line: 23)
-                    SkeletonText(width: 210, line: 18)
-                    HStack(spacing: 10) {
-                        SkeletonPill(width: 100, height: 48)
-                        SkeletonPill(width: 96, height: 48)
-                    }
-                }
-                .padding(.top, 14)
-            }
-            HStack {
-                SkeletonText(width: 150, line: 19)
-                Spacer(minLength: 0)
-                SkeletonText(width: 96, line: 19)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .loadingGroup("Loading chore photos")
-    }
-}
-
 struct BookingRequestsSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {

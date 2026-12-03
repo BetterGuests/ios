@@ -6,7 +6,6 @@ struct GuideSheet: View {
     let guide: Guide
 
     @State private var current: Int? = 0
-    @State private var payouts = 0
     @Environment(\.dismiss) private var dismiss
 
     private var index: Int { current ?? 0 }
@@ -41,17 +40,12 @@ struct GuideSheet: View {
             try? await Task.sleep(for: .milliseconds(600))
             go(to: wanted)
         }
-        .task(id: current) {
-            guard guide.steps.indices.contains(index), guide.steps[index].art == "refund" else { return }
-            try? await Task.sleep(for: .milliseconds(250))
-            payouts += 1
-        }
     }
 
     private func slide(_ step: Guide.Step, position: Int) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                art(step, isCurrent: position == index)
+                art(step)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 280)
                     .background(BGColor.sand)
@@ -77,18 +71,13 @@ struct GuideSheet: View {
     }
 
     @ViewBuilder
-    private func art(_ step: Guide.Step, isCurrent: Bool) -> some View {
-        if step.art == "tasks" {
-            ChoreTickList(isActive: isCurrent).padding(16)
-        } else {
-            Image("guide-\(step.art)")
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 340)
-                .padding(24)
-                .celebration(.cardMoneyRain, trigger: step.art == "refund" ? payouts : 0)
-                .accessibilityHidden(true)
-        }
+    private func art(_ step: Guide.Step) -> some View {
+        Image("guide-\(step.art)")
+            .resizable()
+            .scaledToFit()
+            .frame(maxWidth: 340)
+            .padding(24)
+            .accessibilityHidden(true)
     }
 
     private var footer: some View {
@@ -125,54 +114,6 @@ struct GuideSheet: View {
     private func go(to position: Int) {
         withAnimation(BGMotion.card) {
             current = min(guide.steps.count - 1, max(0, position))
-        }
-    }
-}
-
-private struct ChoreTickList: View {
-    let isActive: Bool
-
-    @State private var ticked = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let chores = [
-        (art: "chore-task-dishwasher.png", label: "Run the dishwasher"),
-        (art: "chore-task-strip-bed.png", label: "Strip the beds"),
-        (art: "chore-task-take-out-trash.png", label: "Take out the trash"),
-        (art: "chore-task-light-switch.png", label: "Lights off"),
-    ]
-
-    var body: some View {
-        VStack(spacing: 12) {
-            ForEach(Array(Self.chores.enumerated()), id: \.offset) { position, chore in
-                HStack(spacing: 12) {
-                    Image(uiImage: .bundled(chore.art))
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 56, height: 56)
-                        .accessibilityHidden(true)
-                    Text(chore.label).font(BGFont.sans(15, weight: .medium))
-                    Spacer(minLength: 0)
-                    BGCheckMark(isChecked: position < ticked, size: 26)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 4)
-                .liftedCard(radius: BGRadius.card)
-            }
-        }
-        .frame(maxWidth: 360)
-        .task(id: isActive) {
-            guard isActive else { return }
-            if reduceMotion {
-                ticked = Self.chores.count
-                return
-            }
-            ticked = 0
-            for count in 1...Self.chores.count {
-                try? await Task.sleep(for: .milliseconds(count == 1 ? 600 : 550))
-                guard !Task.isCancelled else { return }
-                ticked = count
-            }
         }
     }
 }

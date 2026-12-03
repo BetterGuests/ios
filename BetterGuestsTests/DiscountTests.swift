@@ -22,7 +22,7 @@ final class DiscountTests: XCTestCase {
         try decode(Quote.self, """
         {"nights":[{"date":"2026-12-12","price_cents":10000},{"date":"2026-12-13","price_cents":10000}],
         "stay_cents":18000,"stay_before_discount_cents":20000,"guest_tier":"\(tier)","discount_percent":10,
-        "discount_cents":2000,"cleaning_fee_cents":5000,"total_cents":23000,"minimum_nights":1,"currency":"USD"}
+        "discount_cents":2000,"total_cents":18000,"minimum_nights":1,"currency":"USD"}
         """)
     }
 
@@ -32,7 +32,7 @@ final class DiscountTests: XCTestCase {
         XCTAssertEqual(quote.guestTier, "great")
         XCTAssertEqual(quote.discountPercent, 10)
         XCTAssertEqual(quote.discountCents, 2000)
-        XCTAssertEqual(quote.totalCents, 23000)
+        XCTAssertEqual(quote.totalCents, 18000)
     }
 
     func testQuoteLineAndListedStayUseTheBeforeDiscountTotal() throws {
@@ -49,7 +49,7 @@ final class DiscountTests: XCTestCase {
 
     func testQuoteWithoutDiscountFieldsDecodesAndShowsNoLine() throws {
         let quote = try decode(Quote.self, """
-        {"nights":[{"date":"2026-12-12","price_cents":10000}],"stay_cents":10000,"cleaning_fee_cents":0,
+        {"nights":[{"date":"2026-12-12","price_cents":10000}],"stay_cents":10000,
         "total_cents":10000,"minimum_nights":1,"currency":"USD"}
         """)
         XCTAssertNil(quote.discount)
@@ -60,7 +60,7 @@ final class DiscountTests: XCTestCase {
     func testSignedOutQuoteWithZeroPercentShowsNoLine() throws {
         let quote = try decode(Quote.self, """
         {"nights":[{"date":"2026-12-12","price_cents":10000}],"stay_cents":10000,"stay_before_discount_cents":10000,
-        "guest_tier":"","discount_percent":0,"discount_cents":0,"cleaning_fee_cents":0,"total_cents":10000,
+        "guest_tier":"","discount_percent":0,"discount_cents":0,"total_cents":10000,
         "minimum_nights":1,"currency":"USD"}
         """)
         XCTAssertNil(quote.discount)
@@ -73,7 +73,7 @@ final class DiscountTests: XCTestCase {
 
     func testQuoteRequestSendsTheSignedInToken() async throws {
         let client = StubServer.client(.init(body: """
-        {"nights":[],"stay_cents":0,"cleaning_fee_cents":0,"total_cents":0,"minimum_nights":1,"currency":"USD"}
+        {"nights":[],"stay_cents":0,"total_cents":0,"minimum_nights":1,"currency":"USD"}
         """))
         _ = try await client.quote(
             listingID: "l1",
@@ -86,7 +86,7 @@ final class DiscountTests: XCTestCase {
 
     func testQuoteRequestWithoutATokenSendsNoAuthorization() async throws {
         let client = StubServer.client(.init(body: """
-        {"nights":[],"stay_cents":0,"cleaning_fee_cents":0,"total_cents":0,"minimum_nights":1,"currency":"USD"}
+        {"nights":[],"stay_cents":0,"total_cents":0,"minimum_nights":1,"currency":"USD"}
         """))
         _ = try await client.quote(listingID: "l1", dates: StayDates(startsOn: "2026-12-12", endsOn: "2026-12-14"))
         XCTAssertNil(StubServer.seen.first?.headers["Authorization"])

@@ -112,11 +112,6 @@ struct SwipeRequestCard: View {
         Text("\(request.nights) \(request.nights == 1 ? "night" : "nights") · \(Money.format(cents: request.totalCents))")
             .font(BGFont.sans(14))
             .foregroundStyle(BGColor.ink2)
-        if let fee = request.cleaningFeeCents, fee > 0 {
-            Text("Includes a \(Money.format(cents: fee)) cleaning fee, refunded for chore photos you do not reject.")
-                .font(BGFont.sans(14))
-                .foregroundStyle(BGColor.ink2)
-        }
     }
 
     private var denial: some View {

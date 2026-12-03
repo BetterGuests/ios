@@ -7,9 +7,9 @@ final class HostingTests: XCTestCase {
     }
 
     func testApprovePostsToTheHostingRoute() async throws {
-        let api = api(.init(body: Sample.bookingJSON(status: "pending", payment: "succeeded")))
+        let api = api(.init(body: Sample.bookingJSON(status: "confirmed")))
         let answered = try await api.answer(try Sample.booking(), .approve, reason: "")
-        XCTAssertEqual(answered.status, .pending)
+        XCTAssertEqual(answered.status, .confirmed)
         XCTAssertEqual(StubServer.seen.first?.method, "POST")
         XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/hosting/bookings/b1/approve")
         XCTAssertEqual(StubServer.seen.first?.headers["Authorization"], "Bearer test-token")
@@ -21,13 +21,6 @@ final class HostingTests: XCTestCase {
         _ = try await api.answer(try Sample.booking(), .deny, reason: "  Dates are taken \n")
         XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/hosting/bookings/b1/decline")
         XCTAssertEqual(StubServer.seen.first?.json, ["reason": "Dates are taken"])
-    }
-
-    func testPhotoRejectionSendsDecisionAndNote() async throws {
-        let api = api(.init(body: #"{"submission":{"id":"s1","status":"rejected"}}"#))
-        try await api.reviewPhoto(submissionID: "s1", decision: .reject, note: "Counters are still dirty")
-        XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/cashback/submissions/s1/review")
-        XCTAssertEqual(StubServer.seen.first?.json, ["decision": "reject", "note": "Counters are still dirty"])
     }
 
     func testOpeningAConversationNamesTheBooking() async {
@@ -99,24 +92,18 @@ final class HostingTests: XCTestCase {
         XCTAssertNil(Swipe.verdict(offset: 500, width: 0))
     }
 
-    func testPhotoErrorsExplainTheReason() {
-        let closed = APIError(APIFailure(status: 409, body: Data(#"{"error":"the review window for this stay has closed"}"#.utf8)))
-        XCTAssertEqual(PhotoReview.describe(closed), "The review window for this stay has closed.")
-        XCTAssertEqual(PhotoReview.describe(APIError.notFound), "We could not find this booking.")
+    func testApprovingConfirmsTheBookingAtOnce() throws {
+        let approved = try Sample.booking().answered(.approve, reason: nil)
+        XCTAssertEqual(approved.status, .confirmed)
+        XCTAssertEqual(try Sample.booking().answered(.deny, reason: "Busy").status, .declined)
     }
 
-    func testClosedStaysNeverClaimMoneyWasPaidOrHeld() throws {
-        for status in ["declined", "cancelled"] {
-            XCTAssertEqual(try Sample.booking(status: status).totalLabel, "Total")
-        }
-        XCTAssertEqual(try Sample.booking().totalLabel, "Total on hold")
-        var paid = try Sample.booking(status: "confirmed")
-        paid.paymentStatus = "succeeded"
-        XCTAssertEqual(paid.totalLabel, "Total paid")
+    func testAnUnknownStatusReadsAsRequested() throws {
+        XCTAssertEqual(try Sample.booking(status: "pending").status, .requested)
     }
 
     func testRequestLedeCountsRequests() {
         XCTAssertEqual(RequestAnswer.lede(waiting: 0), "No requests waiting.")
-        XCTAssertEqual(RequestAnswer.lede(waiting: 1), "1 request waiting. Guests are not charged until you approve.")
+        XCTAssertEqual(RequestAnswer.lede(waiting: 1), "1 request waiting.")
     }
 }

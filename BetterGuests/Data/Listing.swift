@@ -14,7 +14,6 @@ struct Listing: Decodable, Identifiable, Hashable {
 
     struct Price: Decodable, Hashable {
         let nightlyCents: Int
-        let cleaningFeeCents: Int?
     }
 
     struct Rating: Decodable, Hashable {
@@ -31,13 +30,6 @@ struct Listing: Decodable, Identifiable, Hashable {
 
     struct Rule: Decodable, Hashable {
         let title: String
-    }
-
-    struct CashBack: Decodable, Hashable {
-        let key: String
-        let label: String
-        let amountCents: Int
-        let chores: [String]?
     }
 
     let id: String
@@ -63,7 +55,6 @@ struct Listing: Decodable, Identifiable, Hashable {
     let photos: [Photo]?
     let rules: [Rule]?
     let rulesSet: Bool?
-    let cashBack: [CashBack]?
     let createdAt: String?
     let publishedAt: String?
 }

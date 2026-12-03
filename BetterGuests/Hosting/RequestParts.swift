@@ -180,7 +180,7 @@ struct DenyReasonField: View {
                         reason = String(reason.prefix(RequestAnswer.maximumReason))
                     }
                 }
-            Text("\(guest) will see this. Their card hold is released.")
+            Text("\(guest) will see this.")
                 .font(BGFont.sans(14))
                 .foregroundStyle(BGColor.ink2)
         }

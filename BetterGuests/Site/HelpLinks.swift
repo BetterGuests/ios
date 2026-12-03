@@ -53,7 +53,7 @@ private struct HelpSheet<Rows: View>: View {
 private struct HowItWorksSheet: View {
     @State private var guide: Guide?
 
-    private static let guides = [Guide.verification, Guide.cashback, Guide.disputes]
+    private static let guides = [Guide.verification]
 
     var body: some View {
         HelpSheet(title: "How it works") {

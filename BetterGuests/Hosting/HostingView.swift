@@ -1,12 +1,6 @@
 import BetterGuestsUI
 import SwiftUI
 
-private enum HostTab: String, CaseIterable {
-    case overview, payouts
-
-    var label: String { rawValue.capitalized }
-}
-
 struct HostingView: View {
     let model: HostingModel
     let cover: (String) -> URL?
@@ -17,7 +11,6 @@ struct HostingView: View {
     let reload: () -> Void
     let onBack: (() -> Void)?
 
-    @State private var tab = HostTab.overview
     @State private var picked = CalendarDay.today
     @State private var stub: String?
     @Environment(\.dynamicTypeSize) private var textSize
@@ -38,11 +31,7 @@ struct HostingView: View {
                 case .failed:
                     EmptyPanel(image: "camp-lantern.webp", title: "Hosting didn’t load", message: "Check your connection.", actionLabel: "Try again", action: reload)
                 case .ready:
-                    if tab == .overview {
-                        overview
-                    } else {
-                        EmptyPanel(image: "leather-suitcase.png", title: "Payouts are on the website")
-                    }
+                    overview
                 }
             }
             .padding(.horizontal, Self.gutter)
@@ -50,27 +39,19 @@ struct HostingView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { reload() }
-        .safeAreaInset(edge: .top, spacing: 0) { toggle }
+        .safeAreaInset(edge: .top, spacing: 0) { header }
         .background(BGColor.ground)
         .solidStatusBar()
         .stubNotice($stub)
     }
 
-    private var toggle: some View {
-        VStack(spacing: 0) {
-            if let onBack {
-                BGTopBar("Hosting", isHeading: true, onBack: onBack)
-                    .padding(.horizontal, Self.gutter)
-            }
-            BGSegmented(
-                "Hosting",
-                options: HostTab.allCases.map { BGSegmentOption($0, label: $0.label) },
-                selection: $tab
-            )
-            .padding(.horizontal, Self.gutter)
-            .padding(.vertical, 8)
+    @ViewBuilder
+    private var header: some View {
+        if let onBack {
+            BGTopBar("Hosting", isHeading: true, onBack: onBack)
+                .padding(.horizontal, Self.gutter)
+                .background(BGColor.ground)
         }
-        .background(BGColor.ground)
     }
 
     @ViewBuilder
@@ -177,9 +158,6 @@ struct HostingView: View {
                 if let tag = booking.guestTag { GuestTierTag(text: tag) }
                 if showsListing {
                     Text(booking.listingTitle).font(BGFont.sans(13)).foregroundStyle(BGColor.ink2)
-                }
-                if booking.status == .pending {
-                    Text("Waiting for payment").font(BGFont.sans(13)).foregroundStyle(BGColor.ink2)
                 }
             }
             .lineLimit(1)

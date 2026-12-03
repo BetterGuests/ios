@@ -10,7 +10,7 @@ struct CancellationSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
             if model.cancellationFailed {
-                BGButton("Load cancel and refund details", variant: .secondary, size: .md, fullWidth: true) {
+                BGButton("Load cancel details", variant: .secondary, size: .md, fullWidth: true) {
                     Task { await model.retryCancellation() }
                 }
             }
@@ -54,7 +54,7 @@ struct CancellationSection: View {
             .modifier(PlainConfirmation(
                 isPresented: $confirms,
                 title: "Cancel this booking?",
-                message: options.warning(timeZone: timeZone),
+                message: options.warning,
                 confirmLabel: "Cancel booking",
                 cancelLabel: "Keep booking",
                 busyLabel: "Cancelling…",

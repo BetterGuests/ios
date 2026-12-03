@@ -1,25 +1,7 @@
 import Foundation
 
-private struct CancelStayRequest: Encodable {
-    let refundCents: Int
-}
-
 private struct ProblemRequest: Encodable {
     let details: String
-}
-
-private struct PhotoTicketRequest: Encodable {
-    let contentType: String
-    let sizeBytes: Int
-}
-
-private struct PhotoTicket: Decodable {
-    let uploadUrl: String
-    let photoKey: String
-}
-
-private struct PhotoSubmission: Encodable {
-    let photoKey: String
 }
 
 private struct PendingReviewList: Decodable {
@@ -29,31 +11,6 @@ private struct PendingReviewList: Decodable {
 enum StayMove: String, Sendable {
     case checkIn = "check-in"
     case checkOut = "check-out"
-}
-
-enum TripPhoto {
-    static let contentType = "image/jpeg"
-    static let maximumBytes = 10 << 20
-    static let maximumEdge: CGFloat = 2560
-
-    static func fitted(_ size: CGSize) -> CGSize {
-        let scale = min(1, maximumEdge / max(size.width, size.height, 1))
-        return CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
-    }
-
-    static func describe(_ error: any Error) -> String {
-        let fallback = "Something went wrong. Try again."
-        guard let error = error as? APIError else { return fallback }
-        if error == .offline { return "The upload did not finish. Check your connection and try again." }
-        switch error.status {
-        case 503: return "Photo upload is not ready yet. Try again later."
-        case 401: return "Please sign in to see this."
-        case 404: return "We could not find this booking."
-        case 403: return "You do not have access to this."
-        case let status? where status < 500: return error.serverMessage.map(APIError.sentence) ?? fallback
-        default: return fallback
-        }
-    }
 }
 
 extension MemberAPI {
@@ -78,7 +35,6 @@ extension MemberAPI {
         if isSample {
             var copy = booking
             copy.status = .cancelled
-            copy.paymentStatus = "canceled"
             return copy
         }
         return try await client.send(.post, "api/v1/bookings/\(booking.id)/cancel", token: await session.token())
@@ -97,15 +53,10 @@ extension MemberAPI {
             var copy = terms
             copy.canCancel = false
             copy.canReport = false
-            copy.cancellation = .init(cancelledBy: terms.role, refundCents: terms.refundCents, refundStatus: "pending")
+            copy.cancellation = .init(cancelledBy: terms.role)
             return copy
         }
-        return try await client.send(
-            .post,
-            "api/v1/bookings/\(bookingID)/cancellation",
-            body: CancelStayRequest(refundCents: terms.refundCents),
-            token: await session.token()
-        )
+        return try await client.send(.post, "api/v1/bookings/\(bookingID)/cancellation", token: await session.token())
     }
 
     func reportProblem(bookingID: String, details: String, terms: CancellationOptions) async throws -> CancellationOptions {
@@ -113,7 +64,7 @@ extension MemberAPI {
         if isSample {
             var copy = terms
             copy.canReport = false
-            copy.report = .init(details: details, status: "open", refundCents: 0, refundStatus: nil, note: nil)
+            copy.report = .init(details: details, status: "open", note: nil)
             return copy
         }
         return try await client.send(
@@ -139,33 +90,6 @@ extension MemberAPI {
         try requireSignIn()
         if isSample { return }
         try await client.send(.post, "api/v1/reviews", body: try review.body(), token: await session.token())
-    }
-
-    func cashback(bookingID: String) async throws -> TripCashback? {
-        if client.usesFixtures {
-            return try await sampleEntry("fixture-cashback", bookingID, as: TripCashback.self)
-        }
-        return try await get("api/v1/bookings/\(bookingID)/cashback", fixture: "", as: TripCashback.self)
-    }
-
-    func submitPhoto(_ jpeg: Data, bookingID: String, taskKey: String) async throws {
-        try requireSignIn()
-        if isSample { return }
-        let path = "api/v1/bookings/\(bookingID)/cashback/tasks/\(taskKey)"
-        let ticket: PhotoTicket = try await client.send(
-            .post,
-            "\(path)/photo-upload",
-            body: PhotoTicketRequest(contentType: TripPhoto.contentType, sizeBytes: jpeg.count),
-            token: await session.token()
-        )
-        guard let url = URL(string: ticket.uploadUrl) else { throw APIError.unreadableResponse }
-        try await client.upload(jpeg, to: url, contentType: TripPhoto.contentType)
-        try await client.send(
-            .post,
-            "\(path)/photo",
-            body: PhotoSubmission(photoKey: ticket.photoKey),
-            token: await session.token()
-        )
     }
 
     private func sampleEntry<Value: Decodable>(_ fixture: String, _ key: String, as type: Value.Type) async throws -> Value? {

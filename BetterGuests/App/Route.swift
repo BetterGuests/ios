@@ -1,7 +1,7 @@
 enum Route: Hashable {
     case listing(Listing)
     case trip(Booking)
-    case checkout(Booking, CheckoutEntry)
+    case checkout(Booking)
     case review(String)
     case thread(Conversation)
     case hosting

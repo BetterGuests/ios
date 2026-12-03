@@ -119,21 +119,3 @@ struct DateSelection: Equatable, Sendable {
         return DateSelection(start: day, end: nil)
     }
 }
-
-struct CancellationNote {
-    let lead: String
-    let strong: String
-
-    private static let fullRefundNoticeDays = 5
-
-    init(checkIn: CalendarDay, today: CalendarDay = .today) {
-        let deadline = checkIn.adding(days: -Self.fullRefundNoticeDays)
-        if deadline <= today {
-            lead = "Free cancellation for"
-            strong = "4 hours after approval"
-        } else {
-            lead = "Free cancellation until"
-            strong = deadline.formatted("MMMMd")
-        }
-    }
-}

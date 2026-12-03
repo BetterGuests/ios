@@ -36,8 +36,7 @@ extension APIClient {
         return Quote(
             nights: nights,
             stayCents: paidStayCents,
-            cleaningFeeCents: listing.cleaningFeeCents,
-            totalCents: paidStayCents + listing.cleaningFeeCents,
+            totalCents: paidStayCents,
             minimumNights: arrivalMinimum ?? max(listing.minimumNights ?? 1, 1),
             currency: "USD",
             stayBeforeDiscountCents: stayCents,

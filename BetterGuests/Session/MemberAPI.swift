@@ -62,18 +62,6 @@ struct MemberAPI: Sendable {
         try await get("api/v1/hosting/bookings", fixture: "fixture-host-bookings", as: BookingList.self).bookings
     }
 
-    func hostCashback(bookingID: String) async throws -> HostCashback? {
-        if client.usesFixtures {
-            let all = try await get("", fixture: "fixture-host-cashback", as: [String: HostCashback].self)
-            return all[bookingID]
-        }
-        do {
-            return try await get("api/v1/hosting/bookings/\(bookingID)/cashback", fixture: "", as: HostCashback.self)
-        } catch let error as APIError where error.status == 404 || error.status == 400 {
-            return nil
-        }
-    }
-
     func profile() async throws -> PublicProfile {
         try await get("api/v1/profile", fixture: "fixture-profile", as: PublicProfile.self)
     }

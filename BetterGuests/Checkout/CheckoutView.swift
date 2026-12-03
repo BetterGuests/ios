@@ -4,19 +4,13 @@ import SwiftUI
 struct CheckoutView: View {
     @State private var model: CheckoutModel
     @State private var now = Date.now
-    @State private var rains = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
-    private static let tips: [(taskKey: String, title: String)] = [
-        ("run_dishwasher", "Match the outline"),
-        ("empty_fridge", "Turn the lights on"),
-        ("lights_thermostat", "One photo each"),
-    ]
+    private static let refreshInterval = Duration.seconds(30)
 
-    init(bookingID: String, api: MemberAPI, entry: CheckoutEntry = .checkout) {
-        _model = State(initialValue: CheckoutModel(bookingID: bookingID, api: api, entry: entry))
+    init(bookingID: String, api: MemberAPI) {
+        _model = State(initialValue: CheckoutModel(bookingID: bookingID, api: api))
     }
 
     var body: some View {
@@ -34,11 +28,9 @@ struct CheckoutView: View {
             .id(model.step)
             .scrollDismissesKeyboard(.interactively)
         }
-        .overlay(alignment: .bottom) { cheer }
         .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         .background(BGColor.ground)
         .toolbar(.hidden, for: .navigationBar)
-        .celebration(.moneyRain, when: rains)
         .task {
             guard model.loadedStay == nil else { return }
             await model.load()
@@ -48,34 +40,25 @@ struct CheckoutView: View {
             if model.isTurnedAway { dismiss() }
         }
         .onChange(of: scenePhase) {
-            guard scenePhase == .active else { return }
-            now = .now
-            Task { await refresh() }
+            if scenePhase == .active { now = .now }
         }
         .task { await keepFresh() }
         .task(id: model.step) {
             if model.step == .review { await model.loadReviews() }
-            rains = model.step == .done && (model.cashback?.finalCents ?? 0) > 0 && model.cashback?.refundFailed != true
         }
     }
 
     private func applyLaunchStep() {
         guard let step = LaunchOptions.string("checkoutstep").flatMap(CheckoutStep.init(rawValue:)) else { return }
-        if step == .coach || step == .photos { model.startPhotos() }
         model.go(step)
     }
 
     private func keepFresh() async {
         while !Task.isCancelled {
-            try? await Task.sleep(for: CheckoutModel.refreshInterval)
+            try? await Task.sleep(for: Self.refreshInterval)
             guard !Task.isCancelled else { return }
             now = .now
-            await refresh()
         }
-    }
-
-    private func refresh() async {
-        if !model.isSending { await model.refreshCashback() }
     }
 
     private var header: some View {
@@ -118,19 +101,12 @@ struct CheckoutView: View {
             switch model.step {
             case .locked: locked(stay)
             case .items: items
-            case .offer: offer
-            case .coach: coach
-            case .photos: photos
-            case .sent: sent
             case .leave: leave
             case .review: review(stay)
             case .done: done
             }
         }
     }
-
-    private var maximum: Int { model.cashback?.maximumCents ?? 0 }
-    private var backName: String { model.cashback?.backName ?? "Cash back" }
 
     private func headline(_ text: String) -> some View {
         Text(text)
@@ -186,9 +162,6 @@ struct CheckoutView: View {
         }
         card {
             row("Checkout", Dates.moment(stay.checkOutAt, timeZone: stay.timeZone), divided: false)
-            if maximum > 0 {
-                row("\(backName) you can earn", Money.format(cents: maximum), divided: true)
-            }
         }
     }
 
@@ -220,131 +193,11 @@ struct CheckoutView: View {
     }
 
     @ViewBuilder
-    private var offer: some View {
-        if let cashback = model.cashback {
-            eyebrow("Optional")
-            headline("Get up to \(Money.format(cents: maximum)) back?")
-            lede("Send \(model.todo.count) \(model.todo.count == 1 ? "photo" : "photos"). Money goes back to your card after your host checks them.")
-            if cashback.hasCleaningFee {
-                lede("Your host keeps the cleaning fee share for any chore without a photo.")
-            }
-            if let note = cashback.capNote { lede(note) }
-            card {
-                ForEach(Array(cashback.bundles.enumerated()), id: \.element.id) { index, bundle in
-                    if index > 0 { BGDivider() }
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(bundle.label)
-                        Spacer(minLength: 0)
-                        Text("\(bundle.tasks.count) photos").font(BGFont.sans(13)).foregroundStyle(BGColor.ink3)
-                        Text(Money.format(cents: bundle.amountCents))
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                            .foregroundStyle(BGColor.verifiedInk)
-                    }
-                    .font(BGFont.sans(16))
-                    .padding(.vertical, 14)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var coach: some View {
-        headline("Photo tips")
-        ForEach(Self.tips, id: \.title) { tip in
-            HStack(spacing: 16) {
-                TaskOutline(taskKey: tip.taskKey)
-                    .padding(6)
-                    .frame(width: 72, height: 96)
-                    .background(BGColor.sand, in: RoundedRectangle(cornerRadius: BGRadius.chip, style: .continuous))
-                    .accessibilityHidden(true)
-                Text(tip.title)
-                    .font(BGFont.sans(17, weight: .semibold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(12)
-            .liftedCard(radius: BGRadius.chip)
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    @ViewBuilder
-    private var photos: some View {
-        if let item = model.current {
-            HStack {
-                Text(item.bundleLabel).font(BGFont.sans(15, weight: .medium))
-                Spacer()
-                Text("\(model.photoIndex + 1) of \(model.queue.count)")
-                    .font(BGFont.sans(13))
-                    .monospacedDigit()
-                    .foregroundStyle(BGColor.ink3)
-            }
-            PhotoCapture(task: item.task, isSending: model.isSending, skip: { model.skipPhoto() }) { data in
-                Task { await model.use(data) }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var cheer: some View {
-        if model.step == .photos, let text = model.cheer {
-            Text(text)
-                .font(BGFont.sans(14, weight: .semibold))
-                .foregroundStyle(BGColor.verifiedInk)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(BGColor.verifiedBg, in: Capsule())
-                .shadow(color: .black.opacity(0.15), radius: 12, y: 6)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
-                .allowsHitTesting(false)
-        }
-    }
-
-    @ViewBuilder
-    private var sent: some View {
-        if let cashback = model.cashback {
-            headline(cashback.finalCents > 0 ? cashback.headline(cents: cashback.finalCents) : "Cash back photos")
-            if cashback.finalCents > 0 { lede(cashback.deliveryLine) }
-            if let note = cashback.photosNote(now: now) { lede(note) }
-            card {
-                ForEach(Array(cashback.bundles.enumerated()), id: \.element.id) { index, bundle in
-                    if index > 0 { BGDivider() }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(bundle.label).font(BGFont.sans(16))
-                            Spacer(minLength: 0)
-                            Text(Money.format(cents: bundle.amountCents))
-                                .font(BGFont.sans(16, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(BGColor.verifiedInk)
-                        }
-                        detail(bundle.line)
-                        ForEach(bundle.rejectionNotes, id: \.self) { detail($0) }
-                    }
-                    .padding(.vertical, 14)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
-    private func detail(_ text: String) -> some View {
-        Text(text).font(BGFont.sans(13)).foregroundStyle(BGColor.ink3)
-    }
-
-    @ViewBuilder
     private var leave: some View {
         headline("Ready to check out?")
         lede("Your host is told you left.")
         card {
             row("Checklist", "\(model.ticked.count) of \(model.checklist.count)", divided: false)
-            if let cashback = model.cashback, !cashback.bundles.isEmpty {
-                row("Photos sent", "\(cashback.sent.sent) of \(cashback.sent.total)", divided: true)
-                row("\(cashback.backName) on track", Money.format(cents: cashback.onTrackCents), divided: true, tone: BGColor.verifiedInk)
-            }
         }
     }
 
@@ -384,17 +237,12 @@ struct CheckoutView: View {
             .foregroundStyle(BGColor.verified)
             .padding(.top, 40)
             .accessibilityHidden(true)
-        if let cashback = model.cashback, cashback.finalCents > 0 {
-            headline(cashback.headline(cents: cashback.finalCents))
-            lede(cashback.deliveryLine)
-        } else {
-            headline("All checked out.")
-        }
+        headline("All checked out.")
     }
 
     @ViewBuilder
     private var dock: some View {
-        if case .ready = model.stay, model.step != .photos {
+        if case .ready = model.stay {
             VStack(spacing: 10) { dockButtons }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
@@ -406,36 +254,16 @@ struct CheckoutView: View {
     @ViewBuilder
     private var dockButtons: some View {
         switch model.step {
-        case .locked, .sent:
+        case .locked:
             main("Back to your trip") { dismiss() }
         case .items:
             main(model.ticked.count == model.checklist.count ? "All done" : "Next") { model.afterChecklist() }
             Text("\(model.ticked.count) of \(model.checklist.count) done")
                 .font(BGFont.sans(13))
                 .foregroundStyle(BGColor.ink3)
-        case .offer:
-            if model.cashback?.verified == false {
-                main("Verify your ID to earn") {
-                    if let page = URL(string: "https://better-guests.com/verify") { openURL(page) }
-                }
-            } else {
-                main("Take photos") { model.startPhotos() }
-            }
-            ghost(model.skippingPhotosCloses(now: now) ? "Not now" : "Skip to checkout") {
-                if model.skipPhotos() { dismiss() }
-            }
-        case .coach:
-            main("Open the camera") { model.go(.photos) }
-        case .photos:
-            EmptyView()
         case .leave:
             BGButton(model.isCheckedOut(now: now) ? "Next" : "Check out", isLoading: model.isLeaving, fullWidth: true) {
                 Task { await model.checkOut() }
-            }
-            if !model.todo.isEmpty, model.cashback?.canEarn == true, !model.isCheckedOut(now: now) {
-                ghost((model.cashback?.sent.sent ?? 0) > 0 ? "Finish the photos first" : "Take the photos first") {
-                    model.startPhotos()
-                }
             }
         case .review:
             if let reviews = model.reviews {
