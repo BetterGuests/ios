@@ -12,6 +12,7 @@ struct ExploreView: View {
     @State private var scrolledPastHero = false
     @Environment(SessionStore.self) private var session
     @Environment(WishlistStore.self) private var wishlists
+    @Environment(GuestDiscountStore.self) private var discounts
 
     private static let gutter: CGFloat = 16
     private static let scrollSpace = "exploreScroll"
@@ -208,6 +209,7 @@ struct ExploreView: View {
                     images: listing.cardPhotoURLs,
                     meta: listing.bedsLabel,
                     price: listing.tilePrice,
+                    discount: discounts.label(for: listing.id),
                     rating: listing.rating?.average,
                     reviewCount: listing.rating?.count ?? 0,
                     isNew: listing.isNew,
@@ -237,6 +239,7 @@ struct ExploreView: View {
         } else {
             ForEach(matches) { listing in
                 BGListingCard(
+                    style: .raised,
                     title: listing.title,
                     images: listing.cardPhotoURLs,
                     meta: "\(listing.place) · \(listing.bedsLabel)",
@@ -244,11 +247,13 @@ struct ExploreView: View {
                     reviewCount: listing.rating?.count ?? 0,
                     isNew: listing.isNew,
                     price: listing.price.map { Money.format(cents: $0.nightlyCents) },
+                    discount: discounts.label(for: listing.id),
                     badge: listing.badge,
                     isFavorite: wishlists.isSaved(listing.id),
                     onFavoriteToggle: { save(listing) },
                     action: { open(listing) }
                 )
+                .padding(.horizontal, 8)
             }
         }
     }

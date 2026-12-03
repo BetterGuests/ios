@@ -8,6 +8,7 @@ struct SavedListView: View {
     let explore: () -> Void
 
     @Environment(WishlistStore.self) private var store
+    @Environment(GuestDiscountStore.self) private var discounts
     @Environment(\.dismiss) private var dismiss
     @State private var isRenaming = false
     @State private var confirmsDelete = false
@@ -109,6 +110,7 @@ struct SavedListView: View {
 
     private func card(_ stay: Listing) -> some View {
         BGListingCard(
+            style: .raised,
             title: stay.title,
             images: stay.cardPhotoURLs,
             meta: "\(stay.place) · \(stay.bedsLabel)",
@@ -116,11 +118,13 @@ struct SavedListView: View {
             reviewCount: stay.rating?.count ?? 0,
             isNew: stay.isNew,
             price: stay.price.map { Money.format(cents: $0.nightlyCents) },
+            discount: discounts.label(for: stay.id),
             badge: stay.badge,
             isFavorite: true,
             onFavoriteToggle: { unsave(stay) },
             action: { openListing(stay) }
         )
+        .padding(.horizontal, 8)
     }
 
     private func unsave(_ stay: Listing) {

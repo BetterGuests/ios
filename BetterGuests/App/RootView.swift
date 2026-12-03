@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var explore = ExploreModel(client: .configured)
     @State private var session = SessionStore(client: .configured)
     @State private var wishlists = WishlistStore()
+    @State private var discounts = GuestDiscountStore()
     @State private var stub: String?
     @State private var idClaim: IDClaim?
 
@@ -54,6 +55,7 @@ struct RootView: View {
         .overlay(alignment: .bottom) { wishlistNotice }
         .environment(session)
         .environment(wishlists)
+        .environment(discounts)
         .environment(realtime)
         .environment(notifications)
         .overlay(alignment: .top) {
@@ -83,6 +85,7 @@ struct RootView: View {
         .errorToast(session.problem)
         .onChange(of: session.user, initial: true) { session.rememberSignedInUser() }
         .onChange(of: session.user, initial: true) { wishlists.attach(session.user == nil ? nil : api) }
+        .task(id: session.user) { await discounts.load(using: session.user == nil ? nil : api) }
         .task {
             await explore.load()
             await openLaunchRoute()

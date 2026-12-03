@@ -23,6 +23,7 @@ struct MapSearchView: View {
     @State private var asksSignIn = false
     @Environment(SessionStore.self) private var session
     @Environment(WishlistStore.self) private var wishlists
+    @Environment(GuestDiscountStore.self) private var discounts
     @State private var location = DeviceLocation()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
@@ -375,7 +376,7 @@ struct MapSearchView: View {
             trayHead
             ScrollView {
                 results
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 24)
                     .padding(.top, 8)
                     .padding(.bottom, 80 + bottomInset)
             }
@@ -455,8 +456,7 @@ struct MapSearchView: View {
     }
 
     private static let columns = [
-        GridItem(.flexible(), spacing: 12, alignment: .top),
-        GridItem(.flexible(), spacing: 12, alignment: .top),
+        GridItem(.flexible(), spacing: 0, alignment: .top),
     ]
 
     @ViewBuilder
@@ -489,6 +489,7 @@ struct MapSearchView: View {
 
     private func card(_ listing: Listing) -> some View {
         BGListingCard(
+            style: .raised,
             title: listing.title,
             images: listing.cardPhotoURLs,
             meta: "\(listing.location.city) · \(listing.bedsLabel)",
@@ -496,6 +497,7 @@ struct MapSearchView: View {
             reviewCount: listing.rating?.count ?? 0,
             isNew: listing.isNew,
             price: listing.price.map { Money.wholeDollars(cents: $0.nightlyCents) },
+            discount: discounts.label(for: listing.id),
             priceUnit: "night",
             badge: listing.badge,
             isFavorite: wishlists.isSaved(listing.id),
