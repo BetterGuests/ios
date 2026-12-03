@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EditProfileSheet: View {
     let user: SessionUser
+    var changePhoto: (() -> Void)?
     let save: (ProfileEdit) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -11,8 +12,9 @@ struct EditProfileSheet: View {
     @State private var stub: String?
     @FocusState private var focused: String?
 
-    init(user: SessionUser, save: @escaping (ProfileEdit) async throws -> Void) {
+    init(user: SessionUser, changePhoto: (() -> Void)? = nil, save: @escaping (ProfileEdit) async throws -> Void) {
         self.user = user
+        self.changePhoto = changePhoto
         self.save = save
         _draft = State(initialValue: ProfileEdit(user))
     }
@@ -69,7 +71,7 @@ struct EditProfileSheet: View {
             .frame(width: 168, height: 168)
             .overlay(alignment: .bottom) {
                 Button {
-                    stub = "Changing your photo is not in the app yet"
+                    if let changePhoto { changePhoto() } else { stub = "Changing your photo is not available here" }
                 } label: {
                     Label("Edit", systemImage: "camera.fill")
                         .font(BGFont.sans(15, weight: .medium))

@@ -250,12 +250,35 @@ struct RootView: View {
                 openListing: { push(.listing($0)) },
                 explore: { selection = .explore }
             )
+        case .person(let person):
+            OtherProfileView(
+                userID: person.id,
+                name: person.name,
+                avatarURL: person.avatarURL,
+                api: api,
+                listing: { explore.listing(id: $0) },
+                openListing: { push(.listing($0)) },
+                reportContext: person.reportConversationID.flatMap { conversation in
+                    person.reportTarget.map { .init(conversationID: conversation, target: $0) }
+                }
+            )
+            .toolbar(.hidden, for: .tabBar)
         case .thread(let conversation):
             ThreadView(
                 conversation: conversation,
                 api: api,
                 cover: cover(conversation.listingId),
                 openStay: { Task { await openStay(of: conversation) } },
+                openPerson: {
+                    guard let counterpartyId = conversation.counterpartyId else { return }
+                    push(.person(Person(
+                        id: counterpartyId,
+                        name: conversation.counterpartyName,
+                        avatarURL: conversation.avatarURL,
+                        reportConversationID: conversation.id,
+                        reportTarget: conversation.role == "guest" ? "host" : "guest"
+                    )))
+                },
                 viewStay: { bookingID in
                     Task {
                         if conversation.role == "host" {
