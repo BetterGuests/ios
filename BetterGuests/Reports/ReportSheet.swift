@@ -20,7 +20,7 @@ struct ReportSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BGSpace.control) {
-                BGTopBar(LocalizedStringKey(subject.target.title), isHeading: true, onBack: close, isClose: true)
+                BGTopBar(subject.target.title, isHeading: true, onBack: close, isClose: true)
                 if sent { thanks } else { form }
             }
             .foregroundStyle(BGColor.ink)

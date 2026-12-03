@@ -30,7 +30,7 @@ final class ProfileTests: XCTestCase {
 
     func testReportPostsTheConversationAndReason() async throws {
         let api = api(.init(status: 201, body: #"{"id":"r1","created_at":"2026-12-01T00:00:00Z"}"#))
-        try await api.report(.init(target: "host", reason: "scam", details: "x", conversationId: "c1"))
+        try await api.fileReport(ReportRequest(subject: .conversation(id: "c1", target: .host), reason: .scam, details: "x"))
         let seen = try XCTUnwrap(StubServer.seen.first)
         XCTAssertEqual(seen.url.path, "/api/v1/reports")
         XCTAssertEqual(seen.json?["conversation_id"], "c1")

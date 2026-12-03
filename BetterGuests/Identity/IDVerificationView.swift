@@ -108,7 +108,7 @@ private struct IDDisclosureView: View {
             BGCheckbox(isChecked: $model.consented) {
                 Text(IDDisclosure.consentLabel)
             }
-            if let message = model.message { BGBanner(.error, message: LocalizedStringKey(message)) }
+            if let message = model.message { BGBanner(.error, message: message) }
             BGButton("Continue", variant: .accent, isLoading: model.starting, fullWidth: true) {
                 Task { await model.start() }
             }
@@ -117,7 +117,7 @@ private struct IDDisclosureView: View {
                 .font(BGFont.sans(13))
                 .foregroundStyle(BGColor.ink2)
         } else if let failure = model.termsFailure {
-            BGBanner(.error, message: LocalizedStringKey(failure))
+            BGBanner(.error, message: failure)
             BGButton("Try again", variant: .secondary, size: .md, fullWidth: true) {
                 Task { await model.retry() }
             }
@@ -192,7 +192,7 @@ private struct IDCaptureView: View {
             .padding(BGSpace.control)
             .liftedCard(radius: BGRadius.chip)
             if model.needsPassport {
-                BGBanner(.info, title: "Use your passport", message: LocalizedStringKey("\(model.issuerName) law limits recording driver’s licenses."))
+                BGBanner(.info, title: "Use your passport", message: "\(model.issuerName) law limits recording driver’s licenses.")
                 if !model.isLocked {
                     BGButton("Switch to passport", variant: .accent, fullWidth: true) { model.usePassport() }
                 }
@@ -322,7 +322,7 @@ private struct IDCaptureView: View {
                 }
                 BGDivider()
             }
-            if let message = model.message { BGBanner(.error, message: LocalizedStringKey(message)) }
+            if let message = model.message { BGBanner(.error, message: message) }
             BGButton("Send for review", variant: .accent, isLoading: model.busy, fullWidth: true) {
                 Task { await model.send() }
             }

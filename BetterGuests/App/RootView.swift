@@ -195,6 +195,7 @@ struct RootView: View {
                     api: api,
                     listing: { explore.listing(id: $0) },
                     openListing: { push(.listing($0)) },
+                    openHosting: isHosting ? { push(.hosting) } : nil,
                     openNotifications: { push(.notifications) },
                     signOut: { session.signOut() }
                 )
@@ -363,14 +364,18 @@ struct RootView: View {
         }
     }
 
+    private func checkAge() async {
+        guard session.user != nil, !api.isSample, let status = try? await api.complianceStatus() else { return }
+        needsAge = !status.adultConfirmed
+    }
+
     private func badge(for tab: AppTab) -> Int {
         guard session.user != nil else { return 0 }
         switch tab {
         case .trips: return notifications.unread(role: "guest")
-        case .hosting: return notifications.unread(role: "host")
         case .messages: return notifications.unreadMessages
         case .profile: return isHosting ? 0 : notifications.unread(role: "host")
-        case .explore: return 0
+        case .explore, .wishlists: return 0
         }
     }
 

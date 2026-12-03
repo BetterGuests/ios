@@ -62,13 +62,13 @@ struct OtherProfileView: View {
         .sheet(isPresented: $isReporting) {
             if let reportContext {
                 ReportSheet(
-                    name: shown.shortName,
-                    target: reportContext.target,
-                    conversationID: reportContext.conversationID,
-                    api: api
-                ) { isReporting = false }
-                .presentationDetents([.large])
-                .presentationBackground(BGColor.ground)
+                    subject: .conversation(
+                        id: reportContext.conversationID,
+                        target: reportContext.target == "host" ? .host : .guest
+                    ),
+                    api: api,
+                    close: { isReporting = false }
+                )
             }
         }
     }

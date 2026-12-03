@@ -18,35 +18,6 @@ private struct BannerReply: Decodable {
     let url: String?
 }
 
-struct ReportSubmission: Encodable, Equatable, Sendable {
-    let target: String
-    let reason: String
-    let details: String
-    let conversationId: String
-}
-
-enum ReportReason: String, CaseIterable, Identifiable, Sendable {
-    case scam
-    case offPlatformPayment = "off_platform_payment"
-    case harassment
-    case discrimination
-    case unsafe
-    case other
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .scam: "Scam or fraud"
-        case .offPlatformPayment: "Asked to pay or talk off Better Guests"
-        case .harassment: "Harassment or abuse"
-        case .discrimination: "Discrimination"
-        case .unsafe: "Safety concern"
-        case .other: "Something else"
-        }
-    }
-}
-
 enum ProfileImage {
     static let bannerType = "image/jpeg"
     static let maximumBytes = 5 << 20
@@ -103,11 +74,5 @@ extension MemberAPI {
         try requireSignIn()
         if isSample { return }
         try await client.send(.delete, "api/v1/profile/banner", token: await session.token())
-    }
-
-    func report(_ submission: ReportSubmission) async throws {
-        try requireSignIn()
-        if isSample { return }
-        try await client.send(.post, "api/v1/reports", body: submission, token: await session.token())
     }
 }

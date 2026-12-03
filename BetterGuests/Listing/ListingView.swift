@@ -8,6 +8,7 @@ struct ListingView: View {
 
     @State private var isMessaging = false
     @Environment(SessionStore.self) private var session
+    @Environment(WishlistStore.self) private var wishlists
     @State private var listing: Listing
     @State private var reviews = ListingReviews.empty
     @State private var reviewsFailed = false
@@ -252,6 +253,9 @@ struct ListingView: View {
             if let url = ShareLinkTarget.url(for: listing) {
                 ShareLink(item: url) { roundLabel("square.and.arrow.up") }
                     .accessibilityLabel(Text("Share"))
+            }
+            round(wishlists.isSaved(listing.id) ? "bookmark.fill" : "bookmark", label: "Save") {
+                wishlists.toggleSave(listing, signedIn: session.user != nil) { asksSignIn = true }
             }
             if messageHost != nil {
                 Menu {
