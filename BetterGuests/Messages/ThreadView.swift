@@ -13,7 +13,7 @@ struct ThreadView: View {
     @State private var loaded: ThreadModel?
     @State private var draft = ""
     @State private var stub: String?
-    @State private var showsReport = false
+    @State private var reporting = false
     @State private var showsPeople = LaunchOptions.flag("peopleopen")
     @State private var removals = MessageRemovals()
     @State private var isAtEnd = true
@@ -53,15 +53,12 @@ struct ThreadView: View {
             if showsReconnecting { ReconnectingPill() }
         }
         .stubNotice($stub)
-        .sheet(isPresented: $showsReport) {
+        .sheet(isPresented: $reporting) {
             ReportSheet(
-                name: conversation.counterpartyName,
-                target: conversation.role == "guest" ? "host" : "guest",
-                conversationID: conversation.id,
-                api: api
-            ) { showsReport = false }
-            .presentationDetents([.large])
-            .presentationBackground(BGColor.ground)
+                subject: .conversation(id: conversation.id, target: conversation.role == "guest" ? .host : .guest),
+                api: api,
+                close: { reporting = false }
+            )
         }
         .task { await run() }
         .task(id: realtime.isConnected) { await watchConnection() }
@@ -137,7 +134,7 @@ struct ThreadView: View {
             .frame(maxWidth: .infinity)
             Menu {
                 Button(conversation.role == "guest" ? "Report this host" : "Report this guest", systemImage: "flag") {
-                    showsReport = true
+                    reporting = true
                 }
             } label: {
                 Image(systemName: "ellipsis")
