@@ -246,6 +246,7 @@ struct MapSearchView: View {
                     .frame(height: 52)
                     .background(BGColor.card, in: Capsule())
                     .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
+                    .environment(\.colorScheme, .light)
                 }
                 .buttonStyle(BGPressStyle())
                 round("slider.horizontal.3", label: filtersLabel) { showsFilters = true }
