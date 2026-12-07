@@ -62,7 +62,7 @@ struct MessagesView: View {
     private func list(_ all: [Conversation]) -> some View {
         let shown = all.filter(\.pinned) + all.filter { !$0.pinned && !$0.stayEnded }
         let hidden = all.filter { !$0.pinned && $0.stayEnded }
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(shown) { row($0) }
             if !hidden.isEmpty {
                 hiddenToggle(count: hidden.count)
@@ -96,7 +96,7 @@ struct MessagesView: View {
         return Button { open(conversation) } label: {
             HStack(spacing: 14) {
                 face(conversation)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         if conversation.pinned {
                             Image(systemName: "pin").font(.system(size: 12)).accessibilityLabel(Text("Pinned"))
@@ -124,14 +124,16 @@ struct MessagesView: View {
                 .foregroundStyle(BGColor.ink)
                 .lineLimit(1)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(BGColor.card, in: RoundedRectangle(cornerRadius: BGRadius.chip, style: .continuous))
-            .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) {
+                Divider().padding(.leading, 74)
+            }
         }
         .buttonStyle(BGPressStyle())
         .accessibilityElement(children: .combine)
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: BGRadius.chip, style: .continuous))
+        .contentShape(.contextMenuPreview, Rectangle())
         .contextMenu { actions(for: conversation) }
         .transition(.opacity)
     }
