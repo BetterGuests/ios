@@ -1,3 +1,4 @@
+import AVFoundation
 import BetterGuestsUI
 import PhotosUI
 import SwiftUI
@@ -214,8 +215,6 @@ private struct IDCaptureView: View {
         }
     }
 
-    // One photo
-
     private func shot(_ side: IDSide) -> some View {
         let added = model.session?.sidesUploaded.contains(side) == true
         let sending = model.uploading == side
@@ -247,11 +246,10 @@ private struct IDCaptureView: View {
             .accessibilityHint(Text("For when you can’t use the camera"))
         }
         .fullScreenCover(item: $camera) { side in
-            CameraPicker(useFrontCamera: side == .selfie) { image in
+            IDScanView(side: side) { image in
                 camera = nil
                 if let image { Task { await model.upload(image, side: side) } }
             }
-            .ignoresSafeArea()
         }
         .onChange(of: library) { _, item in
             guard let item else { return }
@@ -287,7 +285,7 @@ private struct IDCaptureView: View {
     }
 
     private func openCamera(_ side: IDSide) {
-        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+        if AVCaptureDevice.default(for: .video) != nil {
             camera = side
         } else {
             BGErrorToast.show("Camera did not open. Choose a photo instead.")

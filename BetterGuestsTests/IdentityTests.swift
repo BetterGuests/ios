@@ -47,6 +47,52 @@ final class IdentityTests: XCTestCase {
         XCTAssertEqual(IDFlow.sides(for: .stateID, selfieRequired: true), [.front, .back, .selfie])
     }
 
+    func testAutoCaptureTakesACardOnceItHoldsStill() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 190)
+        let card = CGRect(x: 10, y: 8, width: 280, height: 175)
+        var rules = IDAutoCapture(side: .front)
+        let taken = (1...7).map { _ in rules.see(card, guide: guide) }
+        XCTAssertEqual(taken, [false, false, false, false, false, false, true])
+        XCTAssertEqual(rules.sighting, .searching)
+    }
+
+    func testAutoCaptureWaitsWhileTheCardMovesOrIsTooSmall() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 190)
+        var rules = IDAutoCapture(side: .back)
+        for step in 0..<20 {
+            let shaking = CGRect(x: step % 2 == 0 ? 0 : 30, y: 8, width: 270, height: 170)
+            XCTAssertFalse(rules.see(shaking, guide: guide))
+        }
+        XCTAssertEqual(rules.sighting, .moving)
+        let far = CGRect(x: 100, y: 60, width: 100, height: 63)
+        for _ in 0..<20 { XCTAssertFalse(rules.see(far, guide: guide)) }
+        XCTAssertFalse(rules.see(nil, guide: guide))
+        XCTAssertEqual(rules.sighting, .searching)
+    }
+
+    func testSelfieCountsDownBeforeCapture() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 400)
+        let face = CGRect(x: 75, y: 100, width: 150, height: 190)
+        var rules = IDAutoCapture(side: .selfie)
+        XCTAssertFalse(rules.see(face, guide: guide))
+        XCTAssertFalse(rules.see(face, guide: guide))
+        XCTAssertEqual(rules.hint, "Hold still… 3")
+        XCTAssertTrue((1...14).map { _ in rules.see(face, guide: guide) }.last == true)
+    }
+
+    func testFramingMapsThePictureOntoAFilledStage() {
+        let stage = CGSize(width: 300, height: 600)
+        let mapped = IDFraming.onStage(
+            CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5),
+            picture: CGSize(width: 1200, height: 1600),
+            stage: stage
+        )
+        XCTAssertEqual(mapped, CGRect(x: 37.5, y: 150, width: 225, height: 300))
+        let guide = IDFraming.guide(in: stage, side: .front)
+        XCTAssertEqual(guide.midX, 150, accuracy: 0.001)
+        XCTAssertEqual(guide.width / guide.height, 85.6 / 54, accuracy: 0.001)
+    }
+
     func testBarcodeRules() {
         XCTAssertTrue(IDFlow.readsBarcode(issuer: "CA", skip: false))
         XCTAssertFalse(IDFlow.readsBarcode(issuer: "CA", skip: true))

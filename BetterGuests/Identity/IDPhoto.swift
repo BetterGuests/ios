@@ -1,4 +1,3 @@
-import SwiftUI
 import UIKit
 
 enum IDPhoto {
@@ -23,41 +22,5 @@ extension UIImage {
             draw(in: CGRect(origin: .zero, size: target))
         }
         return data.count <= IDPhoto.maximumBytes ? data : nil
-    }
-}
-
-struct CameraPicker: UIViewControllerRepresentable {
-    var useFrontCamera = false
-    let finish: (UIImage?) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        if useFrontCamera, UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let finish: (UIImage?) -> Void
-
-        init(finish: @escaping (UIImage?) -> Void) {
-            self.finish = finish
-        }
-
-        func imagePickerController(
-            _ picker: UIImagePickerController,
-            didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
-        ) {
-            finish(info[.originalImage] as? UIImage)
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            finish(nil)
-        }
     }
 }
