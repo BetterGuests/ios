@@ -11,6 +11,7 @@ struct IDScanView: View {
 
     @State private var scanner: IDScanner
     @State private var taken: UIImage?
+    @State private var hintHeight: CGFloat = 0
 
     init(side: IDSide, finish: @escaping (UIImage?) -> Void) {
         self.side = side
@@ -20,14 +21,18 @@ struct IDScanView: View {
 
     var body: some View {
         VStack(spacing: BGSpace.control) {
-            BGTopBar(side.title, isHeading: true, onBack: { finish(nil) }, isClose: true)
+            header
             stage
                 .clipShape(RoundedRectangle(cornerRadius: BGRadius.photo, style: .continuous))
             controls
         }
         .padding(16)
-        .background(BGColor.ground)
+        .padding(.top, 8)
         .foregroundStyle(BGColor.ink)
+        .presentationDetents([.large])
+        .presentationBackground(BGColor.ground)
+        .presentationCornerRadius(BGRadius.sheet)
+        .presentationDragIndicator(.visible)
         .task { await scanner.start() }
         .onDisappear { scanner.stop() }
         .onChange(of: scanner.shot) { _, shot in
@@ -41,27 +46,38 @@ struct IDScanView: View {
         }
     }
 
+    private var header: some View {
+        Text(side.title)
+            .font(BGFont.sans(18, weight: .semibold))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 52)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .overlay(alignment: .trailing) { BGCloseButton { finish(nil) } }
+            .accessibilityAddTraits(.isHeader)
+    }
+
     @ViewBuilder private var stage: some View {
         if let taken {
-            Color.black.overlay {
-                Image(uiImage: taken)
-                    .resizable()
-                    .scaledToFit()
-                    .accessibilityLabel(Text("Your \(side.name.lowercased()) photo"))
-            }
+            IDTakenPhoto(image: taken, label: "Your \(side.name.lowercased()) photo")
         } else {
             ZStack {
                 IDScanPreview(scanner: scanner)
-                GeometryReader { proxy in
-                    let guide = IDFraming.guide(in: proxy.size, side: side)
-                    RoundedRectangle(cornerRadius: side == .selfie ? guide.width / 2 : 12, style: .continuous)
-                        .stroke(scanner.isLocked ? BGColor.accent : Color.white, lineWidth: 3)
-                        .frame(width: guide.width, height: guide.height)
-                        .position(x: guide.midX, y: guide.midY)
-                        .accessibilityHidden(true)
-                }
+                IDScanOverlay(side: side, isLocked: scanner.isLocked, isCaptured: scanner.isCaptured)
+            }
+            .overlay {
+                if !scanner.isDenied { hint }
             }
             .background(Color.black)
+        }
+    }
+
+    private var hint: some View {
+        GeometryReader { proxy in
+            let belowOutline = IDFraming.guide(in: proxy.size, side: side).maxY + 16
+            IDScanHint(text: scanner.hint)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { hintHeight = $0 }
+                .frame(maxWidth: .infinity)
+                .offset(y: min(belowOutline, proxy.size.height - hintHeight - 8))
         }
     }
 
@@ -81,9 +97,6 @@ struct IDScanView: View {
                 }
             }
         } else {
-            Text(scanner.hint)
-                .font(BGFont.sans(15, weight: .medium))
-                .multilineTextAlignment(.center)
             BGButton("Take photo", variant: .accent, fullWidth: true) { scanner.capture() }
         }
     }
@@ -121,6 +134,7 @@ private struct IDScanPreview: UIViewRepresentable {
 final class IDScanner {
     private(set) var hint: String
     private(set) var isLocked = false
+    private(set) var isCaptured = false
     private(set) var isDenied = false
     private(set) var shot: UIImage?
 
@@ -131,8 +145,10 @@ final class IDScanner {
     @ObservationIgnored private weak var preview: AVCaptureVideoPreviewLayer?
     @ObservationIgnored private var armedAt = Date.distantFuture
     @ObservationIgnored private var isCapturing = false
+    @ObservationIgnored private var reveal: Task<Void, Never>?
 
     private static let settle: TimeInterval = 0.9
+    private static let capturedHold = Duration.milliseconds(700)
 
     init(side: IDSide) {
         self.side = side
@@ -145,6 +161,7 @@ final class IDScanner {
     func start() async {
         shot = nil
         isCapturing = false
+        isCaptured = false
         rules.reset()
         publish()
         guard await AVCaptureDevice.requestAccess(for: .video) else {
@@ -164,6 +181,7 @@ final class IDScanner {
 
     func stop() {
         armedAt = .distantFuture
+        reveal?.cancel()
         engine.stop(session)
     }
 
@@ -183,8 +201,12 @@ final class IDScanner {
         guard !isCapturing, Date() >= armedAt, let stage = preview?.bounds.size, stage.width > 0 else { return }
         let found = subject.map { IDFraming.onStage($0, picture: picture, stage: stage) }
         let ready = rules.see(found, guide: IDFraming.guide(in: stage, side: side))
-        publish()
-        if ready { capture() }
+        if ready {
+            isLocked = true
+            capture()
+        } else {
+            publish()
+        }
     }
 
     private func publish() {
@@ -195,10 +217,18 @@ final class IDScanner {
     private func receive(_ image: UIImage?) {
         guard let image else {
             isCapturing = false
+            publish()
             BGErrorToast.show("We couldn’t take that photo. Try again.")
             return
         }
-        shot = image
+        isLocked = true
+        isCaptured = true
+        hint = "Got it"
+        reveal = Task {
+            try? await Task.sleep(for: Self.capturedHold)
+            guard !Task.isCancelled else { return }
+            shot = image
+        }
     }
 }
 

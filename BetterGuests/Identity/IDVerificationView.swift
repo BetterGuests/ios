@@ -245,7 +245,7 @@ private struct IDCaptureView: View {
             .disabled(model.uploading != nil)
             .accessibilityHint(Text("For when you can’t use the camera"))
         }
-        .fullScreenCover(item: $camera) { side in
+        .sheet(item: $camera) { side in
             IDScanView(side: side) { image in
                 camera = nil
                 if let image { Task { await model.upload(image, side: side) } }
