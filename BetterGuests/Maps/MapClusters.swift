@@ -71,3 +71,37 @@ extension MKCoordinateRegion {
         )
     }
 }
+
+extension MKCoordinateRegion {
+    private static let deepestStep = 12
+
+    /// Frames `coordinates`, then keeps narrowing onto the largest clump that would
+    /// still be a cluster on screen, until the pins stand apart or can't get closer.
+    init?(zoomingInto coordinates: [CLLocationCoordinate2D], viewport: CGSize) {
+        guard var region = MKCoordinateRegion(framing: coordinates) else { return nil }
+        var group = Array(coordinates.enumerated())
+        for _ in 0..<Self.deepestStep {
+            let points = group.map { region.point(id: String($0.offset), coordinate: $0.element, in: viewport) }
+            guard let biggest = MapCluster.group(points).max(by: { $0.ids.count < $1.ids.count }),
+                  biggest.ids.count > 1, biggest.ids.count < group.count else { break }
+            let keep = Set(biggest.ids)
+            let next = group.filter { keep.contains(String($0.offset)) }
+            guard let tighter = MKCoordinateRegion(framing: next.map(\.element)),
+                  tighter.span.latitudeDelta < region.span.latitudeDelta
+                    || tighter.span.longitudeDelta < region.span.longitudeDelta else { break }
+            group = next
+            region = tighter
+        }
+        self = region
+    }
+
+    private func point(id: String, coordinate: CLLocationCoordinate2D, in viewport: CGSize) -> MapPoint {
+        let flatten = max(0.01, cos(center.latitude * .pi / 180))
+        let scale = min(viewport.width / (span.longitudeDelta * flatten), viewport.height / span.latitudeDelta)
+        let screen = CGPoint(
+            x: viewport.width / 2 + (coordinate.longitude - center.longitude) * flatten * scale,
+            y: viewport.height / 2 - (coordinate.latitude - center.latitude) * scale
+        )
+        return MapPoint(id: id, screen: screen, coordinate: coordinate)
+    }
+}

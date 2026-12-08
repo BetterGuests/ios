@@ -33,6 +33,7 @@ struct MapSearchView: View {
         distance: 24_000_000
     )
     private static let cityDistance: Double = 60_000
+    private static let nearbyDistance: Double = 90_000
     private static let tiltDistanceLimit: Double = 200_000
     private static let tiltPitch: Double = 45
     private static let peekHeight: CGFloat = 84
@@ -125,7 +126,7 @@ struct MapSearchView: View {
                 ForEach(clusters) { cluster in
                     Annotation("\(cluster.ids.count) stays", coordinate: cluster.coordinate) {
                         if cluster.ids.count > 1 {
-                            clusterBadge(cluster)
+                            clusterBadge(cluster, size: size)
                         } else if let listing = visible.first(where: { $0.id == cluster.ids.first }) {
                             pricePin(listing)
                         }
@@ -182,8 +183,8 @@ struct MapSearchView: View {
         .accessibilityLabel(Text("\(listing.title), \(listing.place)"))
     }
 
-    private func clusterBadge(_ cluster: MapCluster) -> some View {
-        Button { zoom(into: cluster) } label: {
+    private func clusterBadge(_ cluster: MapCluster, size: CGSize) -> some View {
+        Button { zoom(into: cluster, size: size) } label: {
             Text(cluster.label)
                 .font(BGFont.sans(15, weight: .semibold))
                 .monospacedDigit()
@@ -199,9 +200,12 @@ struct MapSearchView: View {
         .accessibilityLabel(Text("\(cluster.ids.count) stays, zoom in"))
     }
 
-    private func zoom(into cluster: MapCluster) {
+    /// Flies straight to the deepest level that still shows the cluster's busiest
+    /// patch, instead of one level per tap.
+    private func zoom(into cluster: MapCluster, size: CGSize) {
         let members = visible.filter { cluster.ids.contains($0.id) }.compactMap(\.coordinate)
-        guard let region = MKCoordinateRegion(framing: members) else { return }
+        let open = CGSize(width: size.width, height: max(1, size.height * 0.5 - Self.barHeight))
+        guard let region = MKCoordinateRegion(zoomingInto: members, viewport: open) else { return }
         fly(to: .region(region))
     }
 
@@ -210,7 +214,11 @@ struct MapSearchView: View {
     }
 
     private func flyToPlace() async {
-        guard isReady, !place.isEmpty else { return }
+        guard isReady else { return }
+        guard !place.isEmpty else {
+            await flyHere()
+            return
+        }
         let wanted = place
         let matching = visible.compactMap(\.coordinate)
         if regionName != nil {
@@ -229,6 +237,11 @@ struct MapSearchView: View {
         } else if let region = MKCoordinateRegion(framing: matching) {
             fly(to: .region(region))
         }
+    }
+
+    private func flyHere() async {
+        guard let here = await location.current(), place.isEmpty else { return }
+        fly(to: .camera(MapCamera(centerCoordinate: here, distance: Self.nearbyDistance)))
     }
 
     private var summary: String {
