@@ -8,7 +8,7 @@ struct IDAutoCapture {
     private static let cardFramesNeeded = 6
     private static let selfieFramesNeeded = 15
     private static let selfieCountdown = 3
-    private static let minimumCardWidth: CGFloat = 0.75
+    private static let minimumCardWidth: CGFloat = 0.64
     private static let maximumCardWidth: CGFloat = 1.15
     private static let minimumFaceWidth: CGFloat = 0.35
     private static let maximumDrift: CGFloat = 0.03
@@ -34,7 +34,7 @@ struct IDAutoCapture {
         let held = previous.map { drift(from: $0, to: subject, guide: guide) <= Self.maximumDrift } ?? false
         previous = subject
         sighting = held ? .steady : .moving
-        steadyFrames = held ? steadyFrames + 1 : 0
+        steadyFrames = held ? steadyFrames + 1 : max(0, steadyFrames - 1)
         guard steadyFrames >= framesNeeded else { return false }
         reset()
         return true

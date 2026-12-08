@@ -70,6 +70,35 @@ final class IdentityTests: XCTestCase {
         XCTAssertEqual(rules.sighting, .searching)
     }
 
+    func testAutoCaptureAcceptsACardSittingInsideTheFrame() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 190)
+        let card = CGRect(x: 51, y: 32, width: 198, height: 125)
+        var rules = IDAutoCapture(side: .front)
+        XCTAssertTrue((1...7).map { _ in rules.see(card, guide: guide) }.last == true)
+    }
+
+    func testAutoCaptureWobbleCostsOneStepNotAllOfThem() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 190)
+        let card = CGRect(x: 10, y: 8, width: 270, height: 170)
+        let nudged = card.offsetBy(dx: 20, dy: 0)
+        var rules = IDAutoCapture(side: .front)
+        for _ in 1...5 { XCTAssertFalse(rules.see(card, guide: guide)) }
+        XCTAssertFalse(rules.see(nudged, guide: guide))
+        XCTAssertEqual(rules.sighting, .moving)
+        let taken = (1...3).map { _ in rules.see(nudged, guide: guide) }
+        XCTAssertEqual(taken, [false, false, true])
+    }
+
+    func testAutoCaptureStartsOverWhenTheCardIsLost() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 190)
+        let card = CGRect(x: 10, y: 8, width: 270, height: 170)
+        var rules = IDAutoCapture(side: .front)
+        for _ in 1...6 { XCTAssertFalse(rules.see(card, guide: guide)) }
+        XCTAssertFalse(rules.see(nil, guide: guide))
+        let taken = (1...7).map { _ in rules.see(card, guide: guide) }
+        XCTAssertEqual(taken, [false, false, false, false, false, false, true])
+    }
+
     func testSelfieCountsDownBeforeCapture() {
         let guide = CGRect(x: 0, y: 0, width: 300, height: 400)
         let face = CGRect(x: 75, y: 100, width: 150, height: 190)
