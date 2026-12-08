@@ -151,9 +151,10 @@ final class TripTests: XCTestCase {
         try await client.requestBooking(request, token: "abc")
         XCTAssertEqual(StubServer.seen.first?.method, "POST")
         XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/bookings")
+        let sent = try XCTUnwrap(StubServer.seen.first?.body)
         XCTAssertEqual(
-            StubServer.seen.first.map { String(decoding: $0.body, as: UTF8.self) },
-            #"{"ends_on":"2026-12-15","expected_total_cents":30000,"listing_id":"l1","starts_on":"2026-12-12"}"#
+            try JSONSerialization.jsonObject(with: sent) as? NSDictionary,
+            ["ends_on": "2026-12-15", "expected_total_cents": 30000, "listing_id": "l1", "starts_on": "2026-12-12"]
         )
     }
 
