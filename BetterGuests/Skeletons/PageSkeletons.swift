@@ -36,7 +36,7 @@ struct TripListSkeleton: View {
 
     private var row: some View {
         HStack(spacing: 18) {
-            BGSkeleton(width: 112, height: 112, radius: 8)
+            BGSkeleton(width: 112, height: 112, radius: BGRadius.nested)
             VStack(alignment: .leading, spacing: 3) {
                 SkeletonText(width: 160, line: 22)
                 SkeletonText(width: 112, line: 18)
@@ -46,7 +46,7 @@ struct TripListSkeleton: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
-        .liftedCard(radius: BGRadius.chip)
+        .liftedCard(radius: BGRadius.card)
     }
 }
 

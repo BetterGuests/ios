@@ -16,8 +16,12 @@ struct TripDetailView: View {
     @State private var isMessaging = false
     @State private var confirmsWithdraw = false
     @State private var now = Date.now
+    @State private var fetched: Listing?
+    @State private var slide: Int? = 0
+    @State private var page: SitePage?
     @Environment(RealtimeClient.self) private var realtime
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     init(booking: Booking, api: MemberAPI, listing: Listing?, actions: TripActions) {
         self.listing = listing
@@ -26,22 +30,25 @@ struct TripDetailView: View {
     }
 
     private var booking: Booking { model.booking }
+    private var stayListing: Listing? { listing ?? fetched }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: BGSpace.control) {
-                    BGTopBar("Your trip", onBack: { dismiss() })
+                    BGTopBar("", onBack: { dismiss() })
                     if let notice = model.notice { BGBanner(.info, message: notice) }
-                    listingCard
+                    photos
+                    heading
                     if model.isLoadingStay {
                         BGSkeleton(height: 420, radius: BGRadius.card)
                     } else {
-                        tripCard
+                        trip
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
-                .padding(.horizontal, 16)
+                .foregroundStyle(BGColor.ink)
+                .padding(.horizontal, BGSpace.card)
                 .padding(.vertical, 8)
             }
             .refreshable { await model.refresh() }
@@ -54,6 +61,10 @@ struct TripDetailView: View {
             }
         }
         .task { await keepFresh() }
+        .task {
+            if listing == nil { fetched = try? await model.api.client.listing(id: booking.listingId) }
+        }
+        .sheet(item: $page) { SitePageView(page: $0) }
         .task {
             for await event in realtime.events(model.api) {
                 if event == .ready || event == .booking || event == .other("notification") {
@@ -85,60 +96,152 @@ struct TripDetailView: View {
         }
     }
 
-    private var listingCard: some View {
-        Button {
-            if let listing { actions.showListing(listing) }
-        } label: {
-            HStack(spacing: 18) {
-                CoverThumb(url: listing?.cardPhotoURLs.first, side: 88)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(booking.listingTitle).font(BGFont.sans(16, weight: .semibold))
-                    Text(booking.place).font(BGFont.sans(14)).foregroundStyle(BGColor.ink2)
-                    Text(listing == nil ? "Listing unavailable" : "View listing ›")
-                        .font(BGFont.sans(13, weight: .medium))
-                        .padding(.top, 4)
-                }
-                .foregroundStyle(BGColor.ink)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+    private var photos: some View {
+        let urls = stayListing?.photoURLs ?? []
+        return Color.clear
+            .aspectRatio(3 / 2, contentMode: .fit)
+            .overlay { PhotoPager(urls: urls, slide: $slide, open: showListing) }
+            .overlay(alignment: .bottom) {
+                if urls.count > 1 { PageDots(count: urls.count, current: slide ?? 0) }
             }
-            .padding(12)
-            .liftedCard(radius: BGRadius.chip)
-        }
-        .buttonStyle(BGPressStyle())
-        .disabled(listing == nil)
+            .overlay(alignment: .topLeading) {
+                Text(booking.status.tripLabel)
+                    .font(BGFont.sans(14, weight: .semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(BGColor.card, in: Capsule())
+                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                    .padding(14)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
     }
 
-    private var tripCard: some View {
+    private var heading: some View {
+        HStack(spacing: BGSpace.control) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(booking.listingTitle)
+                    .font(BGFont.sans(26, weight: .semibold, relativeTo: .title))
+                    .tracking(-0.8)
+                    .accessibilityAddTraits(.isHeader)
+                if !booking.place.isEmpty {
+                    Text(booking.place).font(BGFont.sans(16)).foregroundStyle(BGColor.ink2)
+                }
+                Text(booking.isGuest ? "Hosted by \(booking.host)" : "Guest: \(booking.guest)")
+                    .font(BGFont.sans(16))
+                    .foregroundStyle(BGColor.ink2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if booking.isGuest {
+                BGAvatar(name: booking.host, url: PhotoLink.url(stayListing?.hostAvatarUrl))
+            }
+        }
+    }
+
+    private var trip: some View {
         let card = model.card(now: now)
         return VStack(alignment: .leading, spacing: 24) {
-            TripHeader(card: card)
-            action(card.action)
+            if booking.status != .cancelled {
+                TripHeader(card: card)
+                action(card.action)
+            }
+            BGRow(booking.isGuest ? "Message host" : "Message guest", showsDivider: false, action: message) {
+                Image(systemName: "message.fill")
+            }
+            .disabled(isMessaging)
             if let address = model.stay?.address, !address.lines.isEmpty { TripAddressPart(address: address) }
             if booking.status == .confirmed, model.stay?.phase != "checked_out", let arrival = model.stay?.arrival {
                 TripArrivalPart(title: "Getting in", arrival: arrival)
             }
             if !card.steps.isEmpty { TripStepsPart(steps: card.steps) }
-            TripMoneyPart(booking: booking, card: card)
-            TripPart {
-                BGButton(LocalizedStringKey("Message \(booking.host)"), variant: .secondary, size: .md, isLoading: isMessaging, fullWidth: true, action: message)
-                if card.canWithdraw {
-                    BGButton("Cancel request", variant: .danger, size: .md, isLoading: model.busy == .withdrawing, fullWidth: true) {
-                        Transaction.still { confirmsWithdraw = true }
-                    }
+            reservation(card)
+            if card.canWithdraw {
+                BGButton("Cancel request", variant: .danger, size: .md, isLoading: model.busy == .withdrawing, fullWidth: true) {
+                    Transaction.still { confirmsWithdraw = true }
                 }
-                if model.detailsFailed {
-                    BGButton("Load check-in details again", variant: .secondary, size: .md, fullWidth: true) {
-                        Task { await model.loadDetails() }
-                    }
+            }
+            if model.detailsFailed {
+                BGButton("Load check-in details again", variant: .secondary, size: .md, fullWidth: true) {
+                    Task { await model.loadDetails() }
                 }
             }
             if !model.isAwaitingAnswer { CancellationSection(model: model) }
+            support
         }
-        .foregroundStyle(BGColor.ink)
-        .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liftedCard(radius: BGRadius.card)
+    }
+
+    private func reservation(_ card: TripCardModel) -> some View {
+        VStack(alignment: .leading, spacing: 28) {
+            BGDivider()
+            sectionTitle("Reservation details")
+            detail("Confirmation code") {
+                Text(booking.confirmationCode)
+                    .font(BGFont.sans(16))
+                    .textSelection(.enabled)
+            }
+            detail("Cancellation policy") {
+                if let headline = model.cancellation?.cancelledHeadline {
+                    Text(headline).font(BGFont.sans(16))
+                }
+                Text(CancellationOptions.policy).font(BGFont.sans(16))
+                link("Read more") { page = .terms }
+            }
+            detail("Price") {
+                TripMoneyLines(booking: booking, card: card)
+            }
+            BGRow("Show listing", showsDivider: false, action: showListing) {
+                Image(systemName: "house")
+            }
+            .disabled(stayListing == nil)
+        }
+    }
+
+    private var support: some View {
+        VStack(alignment: .leading, spacing: BGSpace.control) {
+            BGDivider().padding(.bottom, 12)
+            sectionTitle("Get support")
+            VStack(spacing: 0) {
+                BGRow("Contact support", showsDivider: false, action: contactSupport) {
+                    Image(systemName: "envelope")
+                }
+                BGRow("Visit the help center", showsDivider: false, action: { page = .help }) {
+                    Image(systemName: "questionmark.circle.fill")
+                }
+            }
+        }
+    }
+
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(BGFont.sans(22, weight: .semibold, relativeTo: .title2))
+            .tracking(-0.5)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func detail<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(BGFont.sans(16, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func link(_ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(BGFont.sans(16, weight: .semibold))
+                .underline()
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(BGPressStyle())
+    }
+
+    private func showListing() {
+        if let stayListing { actions.showListing(stayListing) }
+    }
+
+    private func contactSupport() {
+        if let url = SupportContact.url(code: booking.confirmationCode) { openURL(url) }
     }
 
     @ViewBuilder
@@ -162,7 +265,7 @@ struct TripDetailView: View {
             }
         case .rebook:
             primary(booking.status == .completed ? "Book again" : "Try other dates") {
-                if let listing { actions.showListing(listing) } else { BGErrorToast.show("This stay is no longer listed.") }
+                if stayListing != nil { showListing() } else { BGErrorToast.show("This stay is no longer listed.") }
             }
         }
     }
@@ -178,5 +281,27 @@ struct TripDetailView: View {
             await actions.message()
             isMessaging = false
         }
+    }
+}
+
+private struct PageDots: View {
+    let count: Int
+    let current: Int
+
+    private static let limit = 5
+
+    var body: some View {
+        let shown = min(count, Self.limit)
+        let first = max(0, min(current - shown / 2, count - shown))
+        HStack(spacing: 6) {
+            ForEach(first..<first + shown, id: \.self) { index in
+                Circle()
+                    .fill(.white.opacity(index == current ? 1 : 0.55))
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .shadow(color: .black.opacity(0.3), radius: 3)
+        .padding(.bottom, 12)
+        .accessibilityHidden(true)
     }
 }

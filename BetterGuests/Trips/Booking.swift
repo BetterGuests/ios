@@ -53,6 +53,7 @@ struct Booking: Decodable, Identifiable, Hashable {
     var stayLine: String {
         StayLine.text(nightlyCents: nightlyPriceCents, stayCents: listedStayCents, nights: nights)
     }
+    var confirmationCode: String { String(id.prefix(8)).uppercased() }
     var isGuest: Bool { role != "host" }
     var host: String { hostName ?? "Your host" }
     var guest: String { guestName ?? "Your guest" }

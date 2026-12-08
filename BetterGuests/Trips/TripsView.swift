@@ -5,15 +5,12 @@ struct TripsView: View {
     let api: MemberAPI
     let listing: (String) -> Listing?
     let open: (Booking) -> Void
-    let review: (String) -> Void
     let explore: () -> Void
 
     @State private var bookings = Loadable<[Booking]>.loading
-    @State private var tab = LaunchOptions.string("trips") ?? "upcoming"
     @State private var showsCancelled = LaunchOptions.flag("cancelled")
     @State private var picked: Booking?
     @State private var fetched: [String: Listing] = [:]
-    @State private var pending: [PendingReview] = []
     @Environment(RealtimeClient.self) private var realtime
     @State private var detent = LaunchOptions.string("sheet").flatMap(TripSheetDetent.init(rawValue:)) ?? .half
 
@@ -27,17 +24,10 @@ struct TripsView: View {
                     coveredHeight: min(detent.height(in: available), TripSheetDetent.half.height(in: available)),
                     open: open
                 )
+                .ignoresSafeArea()
                 TripSheet(detent: $detent, available: available, bottomInset: bottomInset) {
-                    HStack(spacing: BGSpace.control) {
-                        PageHeading(title: "Trips")
-                        Spacer()
-                        BGSegmented(
-                            "Trips",
-                            options: [BGSegmentOption("upcoming", label: "Upcoming"), BGSegmentOption("past", label: "Past")],
-                            selection: $tab,
-                            fullWidth: false
-                        )
-                    }
+                    PageHeading(title: "Trips")
+                        .frame(maxWidth: .infinity)
                 } content: {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
@@ -62,8 +52,7 @@ struct TripsView: View {
     private var spots: [TripSpot] {
         guard case .ready(let all) = bookings else { return [] }
         let grouped = TripGroups(all)
-        let shown = tab == "upcoming" ? grouped.now + grouped.upcoming : grouped.past
-        return shown.compactMap { TripSpot(booking: $0, listing: place($0.listingId)) }
+        return (grouped.now + grouped.upcoming + grouped.past).compactMap { TripSpot(booking: $0, listing: place($0.listingId)) }
     }
 
     private func place(_ listingID: String) -> Listing? {
@@ -81,59 +70,24 @@ struct TripsView: View {
             }
         case .ready(let all):
             let grouped = TripGroups(all)
-            if !pending.isEmpty { reviewNudges }
             groups(grouped)
             if !grouped.cancelled.isEmpty { cancelledSection(grouped.cancelled) }
         }
     }
 
-    private var reviewNudges: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 14) {
-                ForEach(pending) { item in
-                    Button { review(item.bookingId) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title).font(BGFont.sans(15, weight: .semibold))
-                            if let detail = item.detail {
-                                Text(detail).font(BGFont.sans(14))
-                            }
-                        }
-                        .foregroundStyle(BGColor.sandInk)
-                        .multilineTextAlignment(.leading)
-                        .padding(18)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .background(BGColor.sand, in: RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
-                    }
-                    .buttonStyle(BGPressStyle())
-                    .containerRelativeFrame(.horizontal) { width, _ in min(300, width * 0.82) }
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 16)
-        }
-        .scrollIndicators(.hidden)
-        .padding(.horizontal, -16)
-        .accessibilityLabel(Text("Reviews to write"))
-    }
-
     @ViewBuilder
     private func groups(_ groups: TripGroups) -> some View {
-        if tab == "upcoming" {
-            if groups.now.isEmpty && groups.upcoming.isEmpty {
-                EmptyPanel(
-                    image: "leather-suitcase.png",
-                    title: "No upcoming trips",
-                    actionLabel: "Find a stay",
-                    action: explore
-                )
-            } else {
-                if !groups.now.isEmpty { section("Staying now", groups.now) }
-                if !groups.upcoming.isEmpty { section(nil, groups.upcoming) }
-            }
-        } else if groups.past.isEmpty {
-            EmptyPanel(image: "leather-suitcase.png", title: "No past trips")
+        if groups.now.isEmpty && groups.upcoming.isEmpty && groups.past.isEmpty {
+            EmptyPanel(
+                image: "leather-suitcase.png",
+                title: "No trips yet",
+                actionLabel: "Find a stay",
+                action: explore
+            )
         } else {
-            section(nil, groups.past)
+            if !groups.now.isEmpty { section("Staying now", groups.now) }
+            if !groups.upcoming.isEmpty { section(nil, groups.upcoming) }
+            if !groups.past.isEmpty { section(nil, groups.past) }
         }
     }
 
@@ -216,10 +170,10 @@ struct TripsView: View {
         let isOff = trip.status == .cancelled
         return Button(action: action) {
             HStack(spacing: 18) {
-                CoverThumb(url: place(trip.listingId)?.cardPhotoURLs.first, side: 112)
+                CoverThumb(url: place(trip.listingId)?.cardPhotoURLs.first, side: 112, radius: BGRadius.nested)
                     .opacity(isOff ? 0.55 : 1)
                     .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        RoundedRectangle(cornerRadius: BGRadius.nested, style: .continuous)
                             .strokeBorder(BGColor.onPrimary, lineWidth: 3)
                     }
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 6)
@@ -244,7 +198,7 @@ struct TripsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
-            .liftedCard(radius: BGRadius.chip)
+            .liftedCard(radius: BGRadius.card)
         }
         .buttonStyle(BGPressStyle())
         .accessibilityElement(children: .combine)
@@ -252,9 +206,7 @@ struct TripsView: View {
 
     private func load() async {
         do {
-            async let waiting = api.pendingReviews()
             let found = try await api.bookings()
-            pending = (try? await waiting) ?? []
             bookings = .ready(found)
             await fetchMissingListings(for: found)
         } catch is CancellationError {

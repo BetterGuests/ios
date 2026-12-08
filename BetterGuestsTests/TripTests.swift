@@ -136,7 +136,6 @@ final class TripTests: XCTestCase {
             extra: #","cancellation":{"cancelled_by":"host"}"#
         ))
         XCTAssertEqual(cancelled.cancelledHeadline, "The host cancelled")
-        XCTAssertEqual(cancelled.cancelledSummary, "This stay is cancelled.")
     }
 
     func testAGuestWaitsOnTheHostAfterRequesting() throws {

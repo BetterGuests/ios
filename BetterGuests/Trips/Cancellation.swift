@@ -30,6 +30,8 @@ struct CancellationOptions: Decodable, Equatable, Sendable {
 
     var cancelledNotice: String { "Booking cancelled." }
 
+    static let policy = "Cancelling a confirmed booking is between you and the host. Any refund of money you paid the host is theirs to give."
+
     var cancelledHeadline: String? {
         guard let cancellation else { return nil }
         switch cancellation.cancelledBy {
@@ -38,10 +40,6 @@ struct CancellationOptions: Decodable, Equatable, Sendable {
         case "host": return "The host cancelled"
         default: return "The guest cancelled"
         }
-    }
-
-    var cancelledSummary: String? {
-        cancellation == nil ? nil : "This stay is cancelled."
     }
 
     var reportSummary: String? {

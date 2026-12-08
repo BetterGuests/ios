@@ -146,12 +146,12 @@ struct TripStepsPart: View {
     }
 }
 
-struct TripMoneyPart: View {
+struct TripMoneyLines: View {
     let booking: Booking
     let card: TripCardModel
 
     var body: some View {
-        TripPart {
+        VStack(alignment: .leading, spacing: 10) {
             if card.steps.isEmpty {
                 TripLine(label: "Dates", value: booking.dateRange)
             }

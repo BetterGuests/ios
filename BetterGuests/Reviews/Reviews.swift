@@ -40,17 +40,6 @@ struct BookingReviews: Decodable, Equatable, Sendable {
     }
 }
 
-struct PendingReview: Decodable, Equatable, Identifiable, Sendable {
-    let bookingId: String
-    let listingTitle: String
-    let role: String
-    let subjectName: String
-
-    var id: String { bookingId }
-    var title: String { "Review \(role == "host" ? subjectName : listingTitle)" }
-    var detail: String? { role == "host" ? listingTitle : nil }
-}
-
 struct ReviewDraft: Equatable {
     enum Step: Equatable {
         case stars, details, words

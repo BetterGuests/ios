@@ -28,6 +28,18 @@ struct SitePage: Identifiable, Hashable {
     static let information = [help, trust] + legal
 }
 
+enum SupportContact {
+    static let email = "support@better-guests.com"
+
+    static func url(code: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = email
+        components.queryItems = [URLQueryItem(name: "subject", value: "Booking \(code)")]
+        return components.url
+    }
+}
+
 enum SiteAddress {
     private static let production = "https://better-guests.com"
 

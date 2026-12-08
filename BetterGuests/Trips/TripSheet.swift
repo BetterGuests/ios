@@ -56,8 +56,8 @@ struct TripSheet<Header: View, Content: View>: View {
 
     private var shape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
-            topLeadingRadius: BGRadius.sheet,
-            topTrailingRadius: BGRadius.sheet,
+            topLeadingRadius: BGRadius.card,
+            topTrailingRadius: BGRadius.card,
             style: .continuous
         )
     }

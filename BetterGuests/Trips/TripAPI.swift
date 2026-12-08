@@ -4,10 +4,6 @@ private struct ProblemRequest: Encodable {
     let details: String
 }
 
-private struct PendingReviewList: Decodable {
-    let pending: [PendingReview]?
-}
-
 enum StayMove: String, Sendable {
     case checkIn = "check-in"
     case checkOut = "check-out"
@@ -80,10 +76,6 @@ extension MemberAPI {
             return try await sampleEntry("fixture-booking-reviews", bookingID, as: BookingReviews.self)
         }
         return try await get("api/v1/bookings/\(bookingID)/reviews", fixture: "", as: BookingReviews.self)
-    }
-
-    func pendingReviews() async throws -> [PendingReview] {
-        try await get("api/v1/reviews/pending", fixture: "fixture-pending-reviews", as: PendingReviewList.self).pending ?? []
     }
 
     func createReview(_ review: ReviewSubmission) async throws {

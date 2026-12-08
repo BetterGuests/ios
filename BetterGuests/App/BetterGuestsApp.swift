@@ -6,7 +6,7 @@ import SwiftUI
 struct BetterGuestsApp: App {
     init() {
         ClerkSetup.configure()
-        TabBarType.apply()
+        TabBarStyle.apply()
     }
 
     var body: some Scene {
@@ -51,14 +51,23 @@ private final class TextSizeLimitView: UIView {
 }
 
 @MainActor
-private enum TabBarType {
+private enum TabBarStyle {
     private static let size: CGFloat = 10
 
     static func apply() {
+        let appearance = UITabBarAppearance()
+        let layouts = [
+            appearance.stackedLayoutAppearance,
+            appearance.inlineLayoutAppearance,
+            appearance.compactInlineLayoutAppearance,
+        ]
         _ = BGFont.sans(size)
-        guard let font = UIFont(name: "Geist-Medium", size: size) else { return }
-        for state in [UIControl.State.normal, .selected] {
-            UITabBarItem.appearance().setTitleTextAttributes([.font: font], for: state)
+        let font = UIFont(name: "Geist-Medium", size: size)
+        for item in layouts.flatMap({ [$0.normal, $0.selected] }) {
+            item.badgeBackgroundColor = UIColor(BGColor.bubbleSent)
+            if let font { item.titleTextAttributes = [.font: font] }
         }
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
     }
 }

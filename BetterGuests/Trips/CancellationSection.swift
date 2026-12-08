@@ -25,11 +25,6 @@ struct CancellationSection: View {
 
     @ViewBuilder
     private func sections(_ options: CancellationOptions) -> some View {
-        if let headline = options.cancelledHeadline, let summary = options.cancelledSummary {
-            TripPart(title: headline) {
-                Text(summary).font(BGFont.sans(15))
-            }
-        }
         if let report = options.report, let summary = options.reportSummary {
             TripPart(title: report.isResolved ? "Report reviewed" : "Problem reported") {
                 Text(report.details).font(BGFont.sans(15))

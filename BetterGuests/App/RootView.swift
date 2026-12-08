@@ -150,7 +150,6 @@ struct RootView: View {
                     api: api,
                     listing: { explore.listing(id: $0) },
                     open: { push(.trip($0)) },
-                    review: { push(.review($0)) },
                     explore: { selection = .explore }
                 )
             } else {
