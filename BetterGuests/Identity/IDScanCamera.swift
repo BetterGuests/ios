@@ -313,14 +313,17 @@ private final class IDCameraEngine: NSObject, AVCaptureVideoDataOutputSampleBuff
             return faces.results?.map(\.boundingBox).max { $0.width < $1.width }
         }
         let cards = VNDetectRectanglesRequest()
-        cards.minimumAspectRatio = 0.55
-        cards.maximumAspectRatio = 0.8
+        cards.minimumAspectRatio = 0.5
+        cards.maximumAspectRatio = 0.85
         cards.minimumSize = 0.3
-        cards.minimumConfidence = 0.6
-        cards.quadratureTolerance = 20
+        cards.minimumConfidence = 0.5
+        cards.quadratureTolerance = 25
+        cards.maximumObservations = 0
         try? handler.perform([cards])
-        return cards.results?.first?.boundingBox
+        return cards.results?.max { area(of: $0.boundingBox) < area(of: $1.boundingBox) }?.boundingBox
     }
+
+    private func area(of box: CGRect) -> CGFloat { box.width * box.height }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         guard error == nil, let data = photo.fileDataRepresentation(), let image = UIImage(data: data) else {

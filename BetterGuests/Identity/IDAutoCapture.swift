@@ -10,8 +10,9 @@ struct IDAutoCapture {
     private static let selfieCountdown = 3
     private static let minimumCardWidth: CGFloat = 0.64
     private static let maximumCardWidth: CGFloat = 1.15
-    private static let minimumFaceWidth: CGFloat = 0.35
-    private static let maximumDrift: CGFloat = 0.03
+    private static let minimumFaceWidth: CGFloat = 0.3
+    private static let maximumFaceWidth: CGFloat = 1.15
+    private static let maximumDrift: CGFloat = 0.06
 
     let side: IDSide
     private(set) var sighting = Sighting.searching
@@ -62,7 +63,7 @@ struct IDAutoCapture {
     private func fills(_ subject: CGRect, guide: CGRect) -> Bool {
         guard guide.width > 0, guide.contains(CGPoint(x: subject.midX, y: subject.midY)) else { return false }
         let share = subject.width / guide.width
-        if side == .selfie { return share >= Self.minimumFaceWidth && share <= 1 }
+        if side == .selfie { return share >= Self.minimumFaceWidth && share <= Self.maximumFaceWidth }
         return share >= Self.minimumCardWidth && share <= Self.maximumCardWidth
     }
 

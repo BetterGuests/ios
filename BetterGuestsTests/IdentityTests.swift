@@ -95,6 +95,25 @@ final class IdentityTests: XCTestCase {
         XCTAssertEqual(taken, [false, false, false, false, false, false, true])
     }
 
+    func testAutoCaptureAcceptsACardSittingAFairWayInsideTheFrame() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 190)
+        let card = CGRect(x: 40, y: 25, width: 220, height: 140)
+        var rules = IDAutoCapture(side: .front)
+        let taken = (1...7).map { _ in rules.see(card, guide: guide) }
+        XCTAssertEqual(taken.last, true)
+    }
+
+    func testAutoCaptureSurvivesATinyWobble() {
+        let guide = CGRect(x: 0, y: 0, width: 300, height: 190)
+        var rules = IDAutoCapture(side: .front)
+        for step in 0..<8 {
+            let jitter = CGFloat(step % 2 == 0 ? 0 : 6)
+            let card = CGRect(x: 10 + jitter, y: 8, width: 280, height: 175)
+            if rules.see(card, guide: guide) { return }
+        }
+        XCTFail("A card held with a slight wobble should still be taken")
+    }
+
     func testSelfieCountsDownBeforeCapture() {
         let guide = CGRect(x: 0, y: 0, width: 300, height: 400)
         let face = CGRect(x: 75, y: 100, width: 150, height: 190)
