@@ -337,12 +337,6 @@ struct RootView: View {
         Task { await openTrip(id: item.bookingId) }
     }
 
-    private func openThread(bookingID: String) async -> Bool {
-        guard let conversation = try? await api.openConversation(bookingID: bookingID) else { return false }
-        push(.thread(conversation))
-        return true
-    }
-
     private func openStay(of conversation: Conversation) async {
         if let match = explore.listing(id: conversation.listingId) {
             push(.listing(match))

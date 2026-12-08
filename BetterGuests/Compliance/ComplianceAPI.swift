@@ -11,7 +11,6 @@ enum Compliance {
     /// Must match `BiometricPolicyVersion` on the server (internal/identity/domain.go).
     static let biometricPolicyVersion = "native-id-face-2026-11-30"
     static let underageCode = "underage"
-    static let ageRequiredCode = "age_confirmation_required"
 
     /// Server expects `YYYY-MM-DD`.
     static func dateOfBirth(_ date: Date, calendar: Calendar = .current) -> String {

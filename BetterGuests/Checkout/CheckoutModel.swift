@@ -57,8 +57,6 @@ final class CheckoutModel {
         CheckoutList.items(loadedStay?.arrival?.checkoutInstructions ?? "")
     }
 
-    var hasReviewed: Bool { reviewSent || reviews?.mine != nil }
-
     func window(now: Date = .now) -> CheckoutWindow {
         loadedStay.map { CheckoutWindow(stay: $0, isGuest: true, now: now) } ?? .none
     }

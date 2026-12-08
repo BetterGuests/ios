@@ -26,10 +26,4 @@ enum GuestTier {
     static func discountName(_ tier: String?) -> String {
         "\(label(tier) ?? "Guest") discount"
     }
-
-    static func tag(tier: String?, discount: GuestDiscount?) -> String? {
-        let name = label(tier)
-        guard let discount else { return name }
-        return "\(name ?? "Guest") · \(discount.percent)% off"
-    }
 }

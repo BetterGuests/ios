@@ -16,26 +16,6 @@ extension View {
     }
 }
 
-struct TapOnly<Content: View>: View {
-    private let action: () -> Void
-    private let content: (@escaping () -> Void) -> Content
-
-    @State private var strayed = false
-
-    init(_ action: @escaping () -> Void, @ViewBuilder content: @escaping (@escaping () -> Void) -> Content) {
-        self.action = action
-        self.content = content
-    }
-
-    var body: some View {
-        content { if !strayed { action() } }
-            .sidewaysDrag(
-                onMove: { _ in strayed = true },
-                onEnd: { _ in Task { strayed = false } }
-            )
-    }
-}
-
 @available(iOS 18.0, *)
 private struct SidewaysPan: UIGestureRecognizerRepresentable {
     let isEnabled: Bool
