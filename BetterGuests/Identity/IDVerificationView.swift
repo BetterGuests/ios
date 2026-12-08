@@ -4,8 +4,6 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// The ID check, start to finish: terms, photos, sending and the result.
-/// `onFinish` reports whether the account ended up verified or already was.
 struct IDVerificationView: View {
     @State private var model: IDVerificationModel
     let onFinish: (Bool) -> Void
@@ -81,8 +79,6 @@ struct IDVerificationView: View {
     }
 }
 
-// MARK: - Terms
-
 private struct IDDisclosureView: View {
     @Bindable var model: IDVerificationModel
 
@@ -126,8 +122,6 @@ private struct IDDisclosureView: View {
     }
 }
 
-// MARK: - Capture
-
 private struct IDCaptureView: View {
     @Bindable var model: IDVerificationModel
     let onCancelled: () -> Void
@@ -152,8 +146,6 @@ private struct IDCaptureView: View {
         }
     }
 
-    // Which ID
-
     private var kind: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
             Text("Which ID are you using?").font(BGFont.sans(16, weight: .semibold))
@@ -177,8 +169,6 @@ private struct IDCaptureView: View {
             }
         }
     }
-
-    // Where it was issued
 
     private var issuer: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
@@ -292,8 +282,6 @@ private struct IDCaptureView: View {
         }
     }
 
-    // Check and send
-
     private var review: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
             ForEach(model.sides, id: \.self) { side in
@@ -349,8 +337,6 @@ extension IDSide: Identifiable {
     var id: String { rawValue }
 }
 
-// MARK: - Result
-
 private struct IDResultView: View {
     let model: IDVerificationModel
     let session: IDSession
@@ -389,7 +375,6 @@ private struct IDResultView: View {
         .task(id: session.state) {
             if session.state == .verified { celebrating = true }
             guard session.state == .processing || session.state == .manualReview else { return }
-            // Same pace as the web app's check: look again while it is being reviewed.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 await model.refreshResult()

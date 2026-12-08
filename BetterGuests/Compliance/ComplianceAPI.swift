@@ -8,11 +8,9 @@ struct ComplianceStatus: Decodable, Equatable, Sendable {
 enum Compliance {
     static let minimumAge = 18
     static let biometricKind = "biometric"
-    /// Must match `BiometricPolicyVersion` on the server (internal/identity/domain.go).
     static let biometricPolicyVersion = "native-id-face-2026-11-30"
     static let underageCode = "underage"
 
-    /// Server expects `YYYY-MM-DD`.
     static func dateOfBirth(_ date: Date, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)

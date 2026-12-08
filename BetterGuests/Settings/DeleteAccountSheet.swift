@@ -1,10 +1,8 @@
 import BetterGuestsUI
 import SwiftUI
 
-/// In-app account deletion (App Store requirement). Server: GET /account/deletion, DELETE /account.
 struct DeleteAccountSheet: View {
     let api: MemberAPI
-    /// Called after the server confirms deletion; signs the user out locally.
     let onDeleted: () -> Void
 
     @Environment(\.dismiss) private var dismiss

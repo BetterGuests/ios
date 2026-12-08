@@ -1,7 +1,5 @@
 import Foundation
 
-/// Pure rules for the ID check, ported from the web app's `identity/flow.ts`,
-/// `steps.ts` and `issuers.ts`. The server decides; these only shape the screens.
 enum IDFlow {
     enum Opening: Equatable {
         case leave
@@ -26,7 +24,6 @@ enum IDFlow {
         return .disclosure
     }
 
-    /// frontOnly: the barcode will not be read, so the back is not needed.
     static func sides(for kind: IDDocumentType, selfieRequired: Bool = false, frontOnly: Bool = false) -> [IDSide] {
         let document: [IDSide] = kind == .passport ? [.passport] : (frontOnly ? [.front] : [.front, .back])
         return selfieRequired ? document + [.selfie] : document
@@ -57,7 +54,6 @@ enum IDFlow {
         return steps[index - 1]
     }
 
-    /// Whether the check is still open for photos (not sent, not ended).
     static func isCapturing(_ state: IDSession.State) -> Bool {
         state == .awaitingDocument || state == .documentReceived
     }
@@ -96,7 +92,6 @@ enum IDFlow {
         return query
     }
 
-    /// The state or province that issued a license or state ID.
     static let issuers: [(code: String, name: String)] = [
         ("AL", "Alabama"), ("AK", "Alaska"), ("AZ", "Arizona"), ("AR", "Arkansas"), ("CA", "California"),
         ("CO", "Colorado"), ("CT", "Connecticut"), ("DE", "Delaware"), ("DC", "District of Columbia"),

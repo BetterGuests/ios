@@ -11,7 +11,6 @@ enum ReportTarget: String, Sendable {
         }
     }
 
-    /// Same reasons the server accepts for each target (internal/reports/service.go).
     var reasons: [ReportReason] {
         switch self {
         case .listing: [.inaccurate, .notReal, .scam, .other]
@@ -49,7 +48,6 @@ enum ReportReason: String, Sendable, CaseIterable, Identifiable {
     }
 }
 
-/// What is being reported. The server wants exactly one anchor id for the subject.
 enum ReportSubject: Equatable, Sendable {
     case listing(id: String)
     case conversation(id: String, target: ReportTarget)

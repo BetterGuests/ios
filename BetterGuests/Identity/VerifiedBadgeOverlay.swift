@@ -1,7 +1,6 @@
 import BetterGuestsUI
 import SwiftUI
 
-/// "ID verified": a short confirming beat, then the stamp. Mirrors the web app's `VerifiedBadgeOverlay`.
 struct VerifiedBadgeOverlay: View {
     let close: () -> Void
 

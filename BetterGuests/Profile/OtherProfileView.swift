@@ -1,7 +1,6 @@
 import BetterGuestsUI
 import SwiftUI
 
-/// Another member's public profile. Mirrors the web page at /users/[id].
 struct OtherProfileView: View {
     let userID: String
     let name: String
@@ -9,7 +8,6 @@ struct OtherProfileView: View {
     let api: MemberAPI
     let listing: (String) -> Listing?
     let openListing: (Listing) -> Void
-    /// Set when we arrived from a conversation; the server needs it to file a report.
     var reportContext: ReportContext?
 
     struct ReportContext: Equatable {

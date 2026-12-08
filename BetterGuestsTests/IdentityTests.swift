@@ -11,8 +11,6 @@ final class IdentityTests: XCTestCase {
         try JSONDecoder.betterGuests.decode(IDSession.self, from: Data(json.utf8))
     }
 
-    // MARK: Decoding
-
     func testSessionDecodesTheServerObject() throws {
         let found = try session("""
         {"id":"s1","state":"awaiting_document","document_type":"drivers_license","expires_at":"2026-12-01T10:00:00Z",
@@ -37,8 +35,6 @@ final class IdentityTests: XCTestCase {
         XCTAssertEqual(upload.quality?.problems, ["glare", "blurry"])
         XCTAssertEqual(IDFlow.tips(for: ["glare", "blurry", "other"], side: .front).count, 2)
     }
-
-    // MARK: Flow rules
 
     func testSidesFollowTheDocumentAndBarcode() {
         XCTAssertEqual(IDFlow.sides(for: .driversLicense), [.front, .back])
@@ -169,8 +165,6 @@ final class IdentityTests: XCTestCase {
         XCTAssertEqual(IDDisclosure.documentVersion, "native-id-2026-11-29")
     }
 
-    // MARK: Hand-off
-
     func testHandoffTokenComesFromTheFragmentOnly() throws {
         let token = String(repeating: "a", count: 43)
         XCTAssertEqual(IDHandoff.token(from: try XCTUnwrap(URL(string: "https://better-guests.com/verify/continue#t=\(token)"))), token)
@@ -178,8 +172,6 @@ final class IdentityTests: XCTestCase {
         XCTAssertNil(IDHandoff.token(from: try XCTUnwrap(URL(string: "https://better-guests.com/verify/continue#t=short"))))
         XCTAssertNil(IDHandoff.token(from: try XCTUnwrap(URL(string: "https://better-guests.com/trips#t=\(token)"))))
     }
-
-    // MARK: Server calls
 
     func testStartSendsConsentAndPolicyVersion() async throws {
         let member = api(.init(status: 201, body: #"{"session":{"id":"s1","state":"awaiting_document"},"handoff_token":"tok","handoff_expires_at":"2026-12-01T10:10:00Z"}"#))

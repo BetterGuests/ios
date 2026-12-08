@@ -12,7 +12,6 @@ enum CropShape: Equatable {
     var title: String { self == .avatar ? "Change your photo" : "Change your banner" }
 }
 
-/// Pan and zoom geometry kept apart from the view so it can be tested.
 struct CropFrame: Equatable {
     let image: CGSize
     let window: CGSize
@@ -29,7 +28,6 @@ struct CropFrame: Equatable {
         )
     }
 
-    /// The part of the image, in image points, that sits inside the window.
     func visibleRect(offset: CGSize, zoom: CGFloat) -> CGRect {
         let scale = fillScale * max(zoom, 1)
         let moved = clamped(offset: offset, zoom: zoom)

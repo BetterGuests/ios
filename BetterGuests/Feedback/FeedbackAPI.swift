@@ -42,7 +42,6 @@ enum FeedbackLimits {
     static let maximumMessage = 4000
     static let maximumScreenshotBytes = 2 << 20
 
-    /// The server takes at most 2 MB. Shrinks the longest side, then the quality, until it fits.
     static func screenshotData(from image: UIImage) -> Data? {
         var longest: CGFloat = 1600
         while longest >= 400 {
@@ -70,7 +69,6 @@ struct FeedbackRequest: Encodable, Equatable, Sendable {
     let message: String
     let platform = "ios"
     let page: String
-    /// Encoded as base64, which is what the server's `[]byte` field reads.
     let screenshot: Data?
 
     init(kind: FeedbackKind, step: FeedbackStep, message: String, page: String, screenshot: Data?) {

@@ -15,7 +15,6 @@ enum IDDocumentType: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Licenses and state IDs carry a barcode and an issuing state; passports do not.
     var needsIssuer: Bool { self != .passport }
 }
 
@@ -97,7 +96,6 @@ struct IDSession: Decodable, Equatable, Sendable {
         case id, state, documentType, expiresAt, decisionReason, sidesUploaded, phoneConnected, selfieRequired
     }
 
-    /// Reads leniently, like the web app: an unknown state counts as a check that has ended.
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decodeIfPresent(String.self, forKey: .id) ?? ""
@@ -142,7 +140,6 @@ struct IDRequirements: Decodable, Equatable, Sendable {
     static let documentOnly = IDRequirements(policyVersion: IDDisclosure.documentVersion, selfiePolicyVersion: nil, askState: false)
 }
 
-/// `GET /api/v1/verification/status`: whether the account counts as verified.
 struct VerificationStanding: Decodable, Equatable, Sendable {
     let status: String
     let verified: Bool

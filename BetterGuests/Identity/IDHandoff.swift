@@ -1,8 +1,5 @@
 import Foundation
 
-/// A check started on a computer shows a QR code for
-/// `https://<site>/verify/continue#t=<token>`. The token sits in the URL fragment so it
-/// never reaches servers; this phone reads it and joins the same check.
 enum IDHandoff {
     static let path = "/verify/continue"
     private static let pattern = "^[A-Za-z0-9_-]{20,128}$"

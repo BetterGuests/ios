@@ -9,7 +9,6 @@ private struct ClaimIDRequest: Encodable {
     let token: String
 }
 
-/// Our own server's ID check routes (`/api/v1/identity/*`, `/api/v1/verification/*`).
 extension MemberAPI {
     private static let identity = "api/v1/identity"
 
@@ -43,7 +42,6 @@ extension MemberAPI {
         )
     }
 
-    /// Joins a check that was started on another device (the token comes from a QR code fragment).
     func claimIDSession(token: String) async throws -> IDSession {
         try requireSignIn()
         return try await client.send(
@@ -92,7 +90,6 @@ extension MemberAPI {
         return try await client.send(.post, "\(Self.identity)/sessions/\(id)/cancel", token: await session.token())
     }
 
-    /// `DELETE /api/v1/verification/data`: erases the account's stored ID check data.
     func deleteIDData() async throws {
         try requireSignIn()
         try await client.send(.delete, "api/v1/verification/data", token: await session.token())

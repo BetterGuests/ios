@@ -1,7 +1,5 @@
 import Foundation
 
-/// The consent text shown before an ID check. Must match the policy version the
-/// server accepts (`native-id-2026-11-29`); mirrors the web app's `disclosure.ts`.
 enum IDDisclosure {
     struct Item: Equatable {
         let heading: String
@@ -12,7 +10,6 @@ enum IDDisclosure {
 
     static let consentLabel = "I agree to BetterGuest collecting and reviewing photos of my ID as described above."
 
-    /// nil for a policy version this build does not know: the person must update the app.
     static func items(for policyVersion: String) -> [Item]? {
         policyVersion == documentVersion ? documentItems : nil
     }

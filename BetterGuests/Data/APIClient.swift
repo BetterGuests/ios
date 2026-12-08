@@ -120,7 +120,6 @@ struct APIClient: Sendable {
         _ = try await perform(method, path, query: query, body: body, token: token)
     }
 
-    /// Sends raw bytes (a photo) as the request body and decodes the JSON reply.
     func sendBytes<Response: Decodable>(
         _ data: Data,
         contentType: String,

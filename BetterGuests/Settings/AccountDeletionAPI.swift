@@ -34,7 +34,6 @@ extension MemberAPI {
         return try await get("api/v1/account/deletion", fixture: "", as: DeletionPreview.self)
     }
 
-    /// Permanent. Throws `APIError.conflict` (code `account_deletion_blocked`) when blockers exist.
     func deleteAccount() async throws {
         try requireSignIn()
         if isSample { return }

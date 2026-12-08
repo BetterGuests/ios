@@ -2,9 +2,6 @@ import Foundation
 import Observation
 import UIKit
 
-/// Drives the ID check: terms, photos of the document, sending, and the result.
-/// The phone is always the capture device, so the web app's desktop hand-off (QR code) is
-/// not shown here; `claim(token:)` lets this phone finish a check started on a computer.
 @MainActor
 @Observable
 final class IDVerificationModel {
@@ -13,7 +10,6 @@ final class IDVerificationModel {
         case disclosure
         case capture
         case result
-        /// The account is already verified: nothing to do.
         case alreadyVerified
     }
 
@@ -43,8 +39,6 @@ final class IDVerificationModel {
         self.updating = updating
     }
 
-    // MARK: Derived state
-
     var effectiveKind: IDDocumentType { session?.documentType ?? kind }
     var isLocked: Bool { session?.documentType != nil }
     var askIssuer: Bool { effectiveKind.needsIssuer }
@@ -59,7 +53,6 @@ final class IDVerificationModel {
     var disclosure: [IDDisclosure.Item]? { requirements.flatMap { IDDisclosure.items(for: $0.policyVersion) } }
     var ready: Bool { session.map { IDFlow.readyToSend($0, frontOnly: frontOnly) } == true && !issuerBlocks }
 
-    /// The step on screen. A license needs an issuing state before any photo is taken.
     var step: IDFlow.Step {
         if issuerBlocks && wanted != .kind { return .issuer }
         return steps.contains(wanted) ? wanted : .review
@@ -78,8 +71,6 @@ final class IDVerificationModel {
         case .review: "Check and send"
         }
     }
-
-    // MARK: Opening
 
     func load() async {
         phase = .loading
@@ -104,7 +95,6 @@ final class IDVerificationModel {
         do {
             requirements = try await api.idRequirements()
             if requirements?.askState == true {
-                // Only with the selfie comparison, which the server keeps off everywhere.
                 termsFailure = "This ID check isn’t available in the app right now."
             } else if disclosure == nil {
                 termsFailure = "Update the app to see the latest ID check terms."
@@ -126,8 +116,6 @@ final class IDVerificationModel {
         await load()
     }
 
-    // MARK: Consent and start
-
     func start() async {
         guard consented, !starting, let policy = requirements?.policyVersion else { return }
         starting = true
@@ -148,7 +136,6 @@ final class IDVerificationModel {
         }
     }
 
-    /// Continues a check that was started on another device and shown as a QR code.
     func claim(token: String) async {
         phase = .loading
         do {
@@ -161,8 +148,6 @@ final class IDVerificationModel {
             phase = .disclosure
         }
     }
-
-    // MARK: Capture
 
     func go(_ target: IDFlow.Step) {
         message = nil
@@ -223,7 +208,6 @@ final class IDVerificationModel {
         do {
             apply(try await api.submitIDSession(id: session.id, issuer: askIssuer ? issuer : "", skipBarcode: skipBarcode))
         } catch {
-            // The request may have gone through: ask before showing a failure.
             if let found = try? await api.idSessionStatus(id: session.id),
                found.state == .processing || found.state == .manualReview {
                 apply(found)
@@ -244,13 +228,10 @@ final class IDVerificationModel {
         }
     }
 
-    /// Re-reads the check, for a result that is still being reviewed.
     func refreshResult() async {
         guard let id = session?.id, !id.isEmpty, let found = try? await api.idSessionStatus(id: id) else { return }
         apply(found)
     }
-
-    // MARK: Private
 
     private func apply(_ changed: IDSession) {
         session = changed

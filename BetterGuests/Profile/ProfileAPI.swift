@@ -38,7 +38,6 @@ enum ProfileImage {
 
 extension MemberAPI {
     func publicProfile(id: String) async throws -> PublicProfile {
-        // The server serves other people's profiles without a sign-in.
         if client.usesFixtures {
             return try await client.get("", fixture: "fixture-profile", as: PublicProfile.self)
         }

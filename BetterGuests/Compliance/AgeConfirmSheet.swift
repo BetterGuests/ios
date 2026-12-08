@@ -1,7 +1,6 @@
 import BetterGuestsUI
 import SwiftUI
 
-/// Age gate (web: /confirm-age). Server: POST /compliance/age.
 struct AgeConfirmSheet: View {
     let api: MemberAPI
     let onConfirmed: () -> Void
@@ -74,7 +73,6 @@ struct AgeConfirmSheet: View {
     }
 }
 
-/// Biometric consent step shown before ID verification. Server: POST /compliance/consents.
 struct BiometricConsentSheet: View {
     let api: MemberAPI
     let onGranted: () -> Void
