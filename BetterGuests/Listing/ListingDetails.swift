@@ -214,7 +214,6 @@ struct ListingDetails: View {
 
     private var sleeping: some View {
         section("Where you’ll sleep") {
-            muted(listing.bedsLabel)
             if (listing.bedrooms ?? 0) > 0 {
                 BedroomRow(rooms: Bedroom.all(in: listing), open: actions.openBedroom)
             }
