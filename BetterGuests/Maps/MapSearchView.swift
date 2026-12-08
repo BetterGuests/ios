@@ -38,6 +38,8 @@ struct MapSearchView: View {
     private static let peekHeight: CGFloat = 84
     private static let barHeight: CGFloat = 118
     private static let swipeThreshold: CGFloat = 40
+    private static let mapZoom: CGFloat = 0.12
+    private static let mapParallax: CGFloat = 0.3
     private static let mapSpace = "mapSearch"
 
     init(client: APIClient, seed: ExploreModel, place: String, open: @escaping (Listing) -> Void) {
@@ -96,7 +98,7 @@ struct MapSearchView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .top) {
-                map(size: proxy.size, topInset: proxy.safeAreaInsets.top)
+                map(size: proxy.size, topInset: proxy.safeAreaInsets.top, pull: pull(height: proxy.size.height))
                     .ignoresSafeArea()
                 if stage != .full { controls }
                 tray(height: proxy.size.height, bottomInset: proxy.safeAreaInsets.bottom)
@@ -117,7 +119,7 @@ struct MapSearchView: View {
         .onChange(of: model.query) { Task { await flyToPlace() } }
     }
 
-    private func map(size: CGSize, topInset: CGFloat) -> some View {
+    private func map(size: CGSize, topInset: CGFloat, pull: CGFloat) -> some View {
         MapReader { reader in
             Map(position: $camera) {
                 ForEach(clusters) { cluster in
@@ -144,6 +146,11 @@ struct MapSearchView: View {
                 recluster(reader, size: CGSize(width: size.width, height: size.height + topInset))
             }
         }
+        // Pulling the tray down drifts the map after it at a fraction of the
+        // distance and zooms in; pushing it back up reverses both.
+        .scaleEffect(1 + Self.mapZoom * pull, anchor: .bottom)
+        .offset(y: pull * Self.mapParallax * (trayTop(.closed, height: size.height) - trayTop(.half, height: size.height)))
+        .animation(reduceMotion ? nil : BGMotion.card, value: stage)
         .accessibilityLabel(Text("Map of stays"))
     }
 
@@ -366,9 +373,20 @@ struct MapSearchView: View {
         }
     }
 
+    private func liveTrayTop(height: CGFloat) -> CGFloat {
+        min(trayTop(.closed, height: height), max(Self.barHeight, trayTop(stage, height: height) + dragOffset))
+    }
+
+    /// 0 with the tray at half height or higher, 1 with it fully lowered.
+    private func pull(height: CGFloat) -> CGFloat {
+        guard !reduceMotion else { return 0 }
+        let half = trayTop(.half, height: height)
+        let span = trayTop(.closed, height: height) - half
+        return min(1, max(0, (liveTrayTop(height: height) - half) / span))
+    }
+
     private func tray(height: CGFloat, bottomInset: CGFloat) -> some View {
-        let resting = trayTop(stage, height: height)
-        let top = min(trayTop(.closed, height: height), max(Self.barHeight, resting + dragOffset))
+        let top = liveTrayTop(height: height)
         let shape = UnevenRoundedRectangle(
             topLeadingRadius: stage == .full ? 0 : BGRadius.sheet,
             topTrailingRadius: stage == .full ? 0 : BGRadius.sheet
