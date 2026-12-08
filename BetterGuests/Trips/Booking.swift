@@ -12,16 +12,6 @@ enum BookingStatus: String, Decodable {
         self = BookingStatus(rawValue: value) ?? .requested
     }
 
-    var reservationLabel: String {
-        switch self {
-        case .requested: "Waiting for your answer"
-        case .declined: "Request denied"
-        case .cancelled: "Booking cancelled"
-        case .confirmed: "Confirmed"
-        case .completed: "Finished"
-        }
-    }
-
     var tripLabel: String {
         switch self {
         case .requested: "Waiting for the host"
@@ -49,7 +39,6 @@ struct Booking: Decodable, Identifiable, Hashable {
     let listingRegion: String?
     let hostName: String?
     let guestName: String?
-    let guestVerified: Bool?
     var declineReason: String?
     var discountPercent: Int? = nil
     var discountCents: Int? = nil
@@ -59,7 +48,6 @@ struct Booking: Decodable, Identifiable, Hashable {
     var discount: GuestDiscount? {
         GuestDiscount(tier: guestTier, percent: discountPercent, cents: discountCents)
     }
-    var guestTag: String? { GuestTier.tag(tier: guestTier, discount: discount) }
     var listedStayCents: Int { stayBeforeDiscountCents ?? stayAmountCents }
     var stayAmountCents: Int { stayCents ?? nightlyPriceCents * nights }
     var stayLine: String {

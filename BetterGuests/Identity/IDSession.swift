@@ -114,8 +114,6 @@ struct IDSession: Decodable, Equatable, Sendable {
 
 struct IDStarted: Decodable, Sendable {
     let session: IDSession
-    let handoffToken: String?
-    let handoffExpiresAt: String?
 }
 
 struct IDUpload: Decodable, Sendable {

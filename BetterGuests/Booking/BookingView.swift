@@ -209,14 +209,6 @@ struct BookingView: View {
         .liftedCard(radius: BGRadius.card)
     }
 
-    private func block<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            BGDivider().padding(.bottom, 8)
-            Text(title).font(BGFont.sans(15, weight: .semibold))
-            content()
-        }
-    }
-
     private func changeable(_ title: String, value: String, label: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 14) {
             BGDivider()
