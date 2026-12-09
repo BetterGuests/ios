@@ -26,9 +26,8 @@ struct ListingView: View {
     @State private var editsDates = LaunchOptions.flag("editdates")
     @Environment(\.dismiss) private var dismiss
 
-    private static let espresso = Color(red: 31 / 255, green: 27 / 255, blue: 22 / 255)
     private static let sheetOverlap: CGFloat = 48
-    private static let barClearance: CGFloat = 120
+    private static let barClearance: CGFloat = 60
     private static let scrollSpace = "listing"
     private static let anchor = LaunchOptions.string("scroll").flatMap(ListingSection.init(rawValue:))
 
@@ -77,7 +76,6 @@ struct ListingView: View {
             .scrollIndicators(.hidden)
             .coordinateSpace(name: Self.scrollSpace)
             .onPreferenceChange(GalleryBottomKey.self) { isPastGallery = $0 < Self.barClearance }
-            .ignoresSafeArea(edges: .top)
             .task {
                 guard let anchor = Self.anchor else { return }
                 try? await Task.sleep(for: .milliseconds(600))
@@ -85,6 +83,7 @@ struct ListingView: View {
             }
         }
         .background(BGColor.ground)
+        .solidStatusBar()
         .overlay(alignment: .top) { floatingActions }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ReserveBar(
@@ -96,7 +95,6 @@ struct ListingView: View {
             )
         }
         .toolbar(.hidden, for: .navigationBar)
-        .toolbarColorScheme(isPastGallery ? nil : .dark, for: .navigationBar)
         .sheet(item: $sheet) { ListingSheetView(sheet: $0, listing: listing, reviews: reviews) }
         .signInNotice(isPresented: $asksSignIn)
         .sheet(isPresented: $reportsListing) {
@@ -237,12 +235,6 @@ struct ListingView: View {
                         .padding(.trailing, 16)
                         .padding(.bottom, 64)
                 }
-            }
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [Self.espresso, Self.espresso.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 120)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
             }
     }
 

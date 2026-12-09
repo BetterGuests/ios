@@ -4,6 +4,8 @@ import SwiftUI
 struct RootView: View {
     @State private var selection = LaunchOptions.string("tab").flatMap(AppTab.init(rawValue:)) ?? .explore
     @State private var paths: [AppTab: [Route]] = [:]
+    @State private var openListing: Listing?
+    @State private var listingPath: [Route] = []
     @State private var explore = ExploreModel(client: .configured)
     @State private var session = SessionStore(client: .configured)
     @State private var wishlists = WishlistStore()
@@ -24,84 +26,124 @@ struct RootView: View {
     }
 
     var body: some View {
-        @Bindable var session = session
-        @Bindable var wishlists = wishlists
+        presentations(tabs, inFront: openListing == nil)
+            .fullScreenCover(item: $openListing, onDismiss: { listingPath = [] }) { listing in
+                presentations(listingStack(for: listing), inFront: true)
+            }
+            .tint(BGColor.ink)
+            .preferredColorScheme(AppTheme(rawValue: theme)?.scheme)
+            .task(id: session.user) { await checkAge() }
+            .onOpenURL { url in
+                if let token = IDHandoff.token(from: url) { idClaim = IDClaim(token: token) }
+            }
+            .environment(session)
+            .environment(wishlists)
+            .environment(discounts)
+            .environment(realtime)
+            .environment(notifications)
+            .task(id: session.user) { await watchNotifications() }
+            .onChange(of: scenePhase) {
+                switch scenePhase {
+                case .background: realtime.suspend()
+                case .active: realtime.resume()
+                default: break
+                }
+            }
+            .errorToast(session.problem)
+            .onChange(of: selection) { openListing = nil }
+            .onChange(of: session.user, initial: true) { session.rememberSignedInUser() }
+            .onChange(of: session.user, initial: true) { wishlists.attach(session.user == nil ? nil : api) }
+            .task(id: session.user) { await discounts.load(using: session.user == nil ? nil : api) }
+            .task {
+                await explore.load()
+                await openLaunchRoute()
+                if LaunchOptions.string("auth") != nil { session.presentsAuth = true }
+            }
+            .task(id: session.user?.avatarURL) {
+                profilePhoto = nil
+                profilePhoto = await ProfileTabIcon.load(session.user?.avatarURL)
+            }
+            .onChange(of: session.user) {
+                if session.user == nil {
+                    realtime.reset()
+                    notifications.reset()
+                    MessageDrafts.clear()
+                    paths = [:]
+                    openListing = nil
+                }
+            }
+    }
+
+    private var tabs: some View {
         TabView(selection: tabSelection) {
             ForEach(AppTab.bar) { tab in
                 stack(for: tab)
                     .tabItem {
                         tabIcon(tab)
-                            .accessibilityLabel(tab.label)
+                        Text(tab.label)
                     }
                     .badge(badge(for: tab))
                     .tag(tab)
             }
         }
-        .tint(BGColor.ink)
-        .preferredColorScheme(AppTheme(rawValue: theme)?.scheme)
-        .task(id: session.user) { await checkAge() }
-        .sheet(isPresented: $needsAge) { AgeConfirmSheet(api: api) { needsAge = false } }
-        .onOpenURL { url in
-            if let token = IDHandoff.token(from: url) { idClaim = IDClaim(token: token) }
+    }
+
+    private func listingStack(for listing: Listing) -> some View {
+        NavigationStack(path: $listingPath) {
+            destination(.listing(listing))
+                .navigationDestination(for: Route.self) { destination($0) }
         }
-        .fullScreenCover(item: $idClaim) { claim in
-            IDVerificationView(api: api, claiming: claim.token)
-                .environment(session)
-        }
-        .sheet(item: $wishlists.saving) { listing in
-            SaveToWishlistSheet(listing: listing, photo: cover, viewWishlists: { selection = .wishlists })
-                .environment(wishlists)
-        }
-        .overlay(alignment: .bottom) { wishlistNotice }
-        .environment(session)
-        .environment(wishlists)
-        .environment(discounts)
-        .environment(realtime)
-        .environment(notifications)
-        .overlay(alignment: .top) {
-            if let banner = notifications.banner {
-                NotificationBanner(
-                    notification: banner,
-                    open: { openNotification(banner) },
-                    dismiss: { notifications.dismissBanner() }
-                )
-                .padding(.top, 4)
-                .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    private func presentations(_ content: some View, inFront: Bool) -> some View {
+        @Bindable var session = session
+        @Bindable var wishlists = wishlists
+        return content
+            .sheet(isPresented: only(when: inFront, $needsAge)) { AgeConfirmSheet(api: api) { needsAge = false } }
+            .fullScreenCover(item: only(when: inFront, $idClaim)) { claim in
+                IDVerificationView(api: api, claiming: claim.token)
+                    .environment(session)
             }
-        }
-        .animation(BGMotion.hover, value: notifications.banner)
-        .task(id: session.user) { await watchNotifications() }
-        .onChange(of: scenePhase) {
-            switch scenePhase {
-            case .background: realtime.suspend()
-            case .active: realtime.resume()
-            default: break
+            .sheet(item: only(when: inFront, $wishlists.saving)) { listing in
+                SaveToWishlistSheet(listing: listing, photo: cover, viewWishlists: {
+                    openListing = nil
+                    selection = .wishlists
+                })
+                    .environment(wishlists)
             }
-        }
-        .stubNotice($stub)
-        .sheet(isPresented: $session.presentsAuth) {
-            AuthSheet().environment(session)
-        }
-        .errorToast(session.problem)
-        .onChange(of: session.user, initial: true) { session.rememberSignedInUser() }
-        .onChange(of: session.user, initial: true) { wishlists.attach(session.user == nil ? nil : api) }
-        .task(id: session.user) { await discounts.load(using: session.user == nil ? nil : api) }
-        .task {
-            await explore.load()
-            await openLaunchRoute()
-            if LaunchOptions.string("auth") != nil { session.presentsAuth = true }
-        }
-        .task(id: session.user?.avatarURL) {
-            profilePhoto = nil
-            profilePhoto = await ProfileTabIcon.load(session.user?.avatarURL)
-        }
-        .onChange(of: session.user) {
-            if session.user == nil {
-                realtime.reset()
-                notifications.reset()
-                MessageDrafts.clear()
-                paths = [:]
+            .overlay(alignment: .bottom) { wishlistNotice }
+            .overlay(alignment: .top) { notificationBanner }
+            .animation(BGMotion.hover, value: notifications.banner)
+            .stubNotice(only(when: inFront, $stub))
+            .sheet(isPresented: only(when: inFront, $session.presentsAuth)) {
+                AuthSheet().environment(session)
             }
+    }
+
+    private func only<Value>(when inFront: Bool, _ item: Binding<Value?>) -> Binding<Value?> {
+        Binding(
+            get: { inFront ? item.wrappedValue : nil },
+            set: { if inFront { item.wrappedValue = $0 } }
+        )
+    }
+
+    private func only(when inFront: Bool, _ isPresented: Binding<Bool>) -> Binding<Bool> {
+        Binding(
+            get: { inFront && isPresented.wrappedValue },
+            set: { if inFront { isPresented.wrappedValue = $0 } }
+        )
+    }
+
+    @ViewBuilder
+    private var notificationBanner: some View {
+        if let banner = notifications.banner {
+            NotificationBanner(
+                notification: banner,
+                open: { openNotification(banner) },
+                dismiss: { notifications.dismissBanner() }
+            )
+            .padding(.top, 4)
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
@@ -136,7 +178,13 @@ struct RootView: View {
     }
 
     private func push(_ route: Route) {
-        paths[selection, default: []].append(route)
+        if openListing != nil {
+            listingPath.append(route)
+        } else if case .listing(let listing) = route {
+            openListing = listing
+        } else {
+            paths[selection, default: []].append(route)
+        }
     }
 
     @ViewBuilder
@@ -330,6 +378,7 @@ struct RootView: View {
         Task { await notifications.markRead(item, api: api) }
         notifications.dismissBanner()
         guard item.role != "host" else {
+            openListing = nil
             selection = .messages
             return
         }
@@ -354,7 +403,7 @@ struct RootView: View {
 
     private func openLaunchRoute() async {
         if let id = LaunchOptions.string("listing"), let match = explore.listing(id: id) {
-            paths[selection] = [.listing(match)]
+            push(.listing(match))
         }
         if let id = LaunchOptions.string("trip") { await openTrip(id: id) }
         if let id = LaunchOptions.string("checkout"),
