@@ -17,6 +17,44 @@ struct TripHeader: View {
     }
 }
 
+struct TripActionButton: View {
+    let model: TripModel
+    let action: TripAction
+    let listing: Listing?
+    let actions: TripActions
+
+    private var booking: Booking { model.booking }
+
+    var body: some View {
+        switch action {
+        case .none:
+            EmptyView()
+        case .checkIn:
+            BGButton("Check in", variant: .accent, size: .md, isLoading: model.busy == .checkingIn, fullWidth: true) {
+                Task { await model.checkIn() }
+            }
+        case .checkout:
+            primary(model.stay?.phase == "checked_out" ? "Finish checkout" : "Start checkout") {
+                actions.checkout(booking)
+            }
+        case .review:
+            primary("Leave a review") { actions.review(booking.id) }
+        case .seeReviews:
+            BGButton("See reviews", variant: .secondary, size: .md, fullWidth: true) {
+                actions.review(booking.id)
+            }
+        case .rebook:
+            primary(booking.status == .completed ? "Book again" : "Try other dates") {
+                if let listing { actions.showListing(listing) } else { BGErrorToast.show("This stay is no longer listed.") }
+            }
+        }
+    }
+
+    private func primary(_ label: String, action: @escaping () -> Void) -> some View {
+        BGButton(LocalizedStringKey(label), variant: .accent, size: .md, fullWidth: true, action: action)
+    }
+}
+
 struct TripPart<Content: View>: View {
     var title: String?
     @ViewBuilder let content: Content

@@ -142,7 +142,7 @@ struct TripDetailView: View {
         return VStack(alignment: .leading, spacing: 24) {
             if booking.status != .cancelled {
                 TripHeader(card: card)
-                action(card.action)
+                TripActionButton(model: model, action: card.action, listing: stayListing, actions: actions)
             }
             BGRow(booking.isGuest ? "Message host" : "Message guest", showsDivider: false, action: message) {
                 Image(systemName: "message.fill")
@@ -242,36 +242,6 @@ struct TripDetailView: View {
 
     private func contactSupport() {
         if let url = SupportContact.url(code: booking.confirmationCode) { openURL(url) }
-    }
-
-    @ViewBuilder
-    private func action(_ action: TripAction) -> some View {
-        switch action {
-        case .none:
-            EmptyView()
-        case .checkIn:
-            BGButton("Check in", variant: .accent, size: .md, isLoading: model.busy == .checkingIn, fullWidth: true) {
-                Task { await model.checkIn() }
-            }
-        case .checkout:
-            primary(model.stay?.phase == "checked_out" ? "Finish checkout" : "Start checkout") {
-                actions.checkout(booking)
-            }
-        case .review:
-            primary("Leave a review") { actions.review(booking.id) }
-        case .seeReviews:
-            BGButton("See reviews", variant: .secondary, size: .md, fullWidth: true) {
-                actions.review(booking.id)
-            }
-        case .rebook:
-            primary(booking.status == .completed ? "Book again" : "Try other dates") {
-                if stayListing != nil { showListing() } else { BGErrorToast.show("This stay is no longer listed.") }
-            }
-        }
-    }
-
-    private func primary(_ label: String, action: @escaping () -> Void) -> some View {
-        BGButton(LocalizedStringKey(label), variant: .accent, size: .md, fullWidth: true, action: action)
     }
 
     private func message() {

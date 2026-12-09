@@ -3,6 +3,7 @@ import Foundation
 enum Route: Hashable {
     case listing(Listing)
     case trip(Booking)
+    case reservation(Booking)
     case checkout(Booking)
     case review(String)
     case thread(Conversation)

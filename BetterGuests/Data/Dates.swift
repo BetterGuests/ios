@@ -37,6 +37,11 @@ enum Dates {
         return format(date, "EEEMMMdjmmz", zone: TimeZone(identifier: timeZone) ?? .current)
     }
 
+    static func part(_ iso: String, _ template: String, timeZone: String) -> String {
+        guard let date = instant(iso) else { return "" }
+        return format(date, template, zone: TimeZone(identifier: timeZone) ?? .current)
+    }
+
     static func clock(_ iso: String) -> String {
         guard let date = instant(iso) else { return "" }
         return format(date, "jmm", zone: .current)

@@ -62,6 +62,7 @@ struct Booking: Decodable, Identifiable, Hashable {
     }
     var dateRange: String { "\(Dates.day(startsOn)) to \(Dates.day(endsOn))" }
     var isOpen: Bool { [.requested, .confirmed].contains(status) }
+    var showsStaySheet: Bool { isGuest && [.confirmed, .completed].contains(status) }
 }
 
 struct TripGroups {

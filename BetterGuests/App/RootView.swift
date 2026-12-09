@@ -252,17 +252,19 @@ struct RootView: View {
             )
             .toolbar(.hidden, for: .tabBar)
         case .trip(let booking):
-            TripDetailView(
-                booking: booking,
-                api: api,
-                listing: explore.listing(id: booking.listingId),
-                actions: TripActions(
-                    showListing: { push(.listing($0)) },
-                    message: { await messageAbout(booking) },
-                    checkout: { push(.checkout($0)) },
-                    review: { push(.review($0)) }
+            if booking.showsStaySheet {
+                TripStayView(
+                    booking: booking,
+                    api: api,
+                    listing: explore.listing(id: booking.listingId),
+                    actions: tripActions(booking),
+                    details: { push(.reservation($0)) }
                 )
-            )
+            } else {
+                reservation(booking)
+            }
+        case .reservation(let booking):
+            reservation(booking)
         case .checkout(let booking):
             CheckoutView(bookingID: booking.id, api: api)
                 .toolbar(.hidden, for: .tabBar)
@@ -315,6 +317,25 @@ struct RootView: View {
             )
             .toolbar(.hidden, for: .tabBar)
         }
+    }
+
+    private func reservation(_ booking: Booking) -> some View {
+        TripDetailView(
+            booking: booking,
+            api: api,
+            listing: explore.listing(id: booking.listingId),
+            actions: tripActions(booking)
+        )
+        .toolbar(.hidden, for: .tabBar)
+    }
+
+    private func tripActions(_ booking: Booking) -> TripActions {
+        TripActions(
+            showListing: { push(.listing($0)) },
+            message: { await messageAbout(booking) },
+            checkout: { push(.checkout($0)) },
+            review: { push(.review($0)) }
+        )
     }
 
     private func cover(_ listingID: String) -> URL? {

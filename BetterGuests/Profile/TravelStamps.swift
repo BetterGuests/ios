@@ -33,7 +33,7 @@ struct StampStyle {
     ]
 }
 
-private struct TravelStampView: View {
+struct TravelStampView: View {
     let stamp: TravelStamp
     let style: StampStyle
 
