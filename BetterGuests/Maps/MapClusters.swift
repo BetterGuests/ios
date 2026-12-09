@@ -75,8 +75,6 @@ extension MKCoordinateRegion {
 extension MKCoordinateRegion {
     private static let deepestStep = 12
 
-    /// Frames `coordinates`, then keeps narrowing onto the largest clump that would
-    /// still be a cluster on screen, until the pins stand apart or can't get closer.
     init?(zoomingInto coordinates: [CLLocationCoordinate2D], viewport: CGSize) {
         guard var region = MKCoordinateRegion(framing: coordinates) else { return nil }
         var group = Array(coordinates.enumerated())

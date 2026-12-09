@@ -147,8 +147,6 @@ struct MapSearchView: View {
                 recluster(reader, size: CGSize(width: size.width, height: size.height + topInset))
             }
         }
-        // Pulling the tray down drifts the map after it at a fraction of the
-        // distance and zooms in; pushing it back up reverses both.
         .scaleEffect(1 + Self.mapZoom * pull, anchor: .bottom)
         .offset(y: pull * Self.mapParallax * (trayTop(.closed, height: size.height) - trayTop(.half, height: size.height)))
         .animation(reduceMotion ? nil : BGMotion.card, value: stage)
@@ -200,8 +198,6 @@ struct MapSearchView: View {
         .accessibilityLabel(Text("\(cluster.ids.count) stays, zoom in"))
     }
 
-    /// Flies straight to the deepest level that still shows the cluster's busiest
-    /// patch, instead of one level per tap.
     private func zoom(into cluster: MapCluster, size: CGSize) {
         let members = visible.filter { cluster.ids.contains($0.id) }.compactMap(\.coordinate)
         let open = CGSize(width: size.width, height: max(1, size.height * 0.5 - Self.barHeight))
@@ -390,7 +386,6 @@ struct MapSearchView: View {
         min(trayTop(.closed, height: height), max(Self.barHeight, trayTop(stage, height: height) + dragOffset))
     }
 
-    /// 0 with the tray at half height or higher, 1 with it fully lowered.
     private func pull(height: CGFloat) -> CGFloat {
         guard !reduceMotion else { return 0 }
         let half = trayTop(.half, height: height)
