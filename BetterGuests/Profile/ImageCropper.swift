@@ -129,7 +129,7 @@ struct ImageCropper: View {
             if let failure { BGBanner(.error, message: failure) }
             HStack(spacing: 12) {
                 BGButton("Cancel", variant: .secondary, fullWidth: true) { cancel() }
-                BGButton("Save", isLoading: isSaving, fullWidth: true) { Task { await commit() } }
+                BGButton("Save photo", isLoading: isSaving, fullWidth: true) { Task { await commit() } }
             }
         }
         .padding(20)

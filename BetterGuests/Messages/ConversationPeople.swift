@@ -143,7 +143,7 @@ struct ConversationPeople: View {
             .font(BGFont.sans(18, weight: .semibold))
             .tracking(-0.36)
             .foregroundStyle(BGColor.ink)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -151,6 +151,6 @@ struct ConversationPeople: View {
         Text(conversation.listingTitle)
             .font(BGFont.sans(13))
             .foregroundStyle(BGColor.ink2)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

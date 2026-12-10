@@ -56,8 +56,9 @@ struct CancellationSection: View {
                 isBusy: model.isCancelling
             ) {
                 Task {
-                    _ = await model.cancelStay()
+                    let cancelled = await model.cancelStay()
                     Transaction.still { confirms = false }
+                    if cancelled { BGErrorToast.show("Stay cancelled", tone: .success) }
                 }
             })
         }

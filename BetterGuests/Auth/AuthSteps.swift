@@ -52,7 +52,12 @@ struct ChooseStep: View {
 
     var body: some View {
         VStack(spacing: BGSpace.control) {
-            BGTextField("Email", text: $model.email, error: model.emailError.map { LocalizedStringKey($0) })
+            BGTextField(
+                "Email",
+                text: $model.email,
+                helper: "We email you a code to sign in. No password needed.",
+                error: model.emailError.map { LocalizedStringKey($0) }
+            )
                 .focused($isEditingEmail)
                 .keyboardType(.emailAddress)
                 .textContentType(.emailAddress)
@@ -65,7 +70,7 @@ struct ChooseStep: View {
                 }
                 .disabled(model.isWorking)
 
-            BGButton("Continue", isLoading: model.busy == .identify || !model.isReady, fullWidth: true) {
+            BGButton("Send code", isLoading: model.busy == .identify || !model.isReady, fullWidth: true) {
                 Task { await model.submitEmail() }
             }
             .disabled(model.validEmail == nil || (model.isWorking && model.busy != .identify))
@@ -74,7 +79,20 @@ struct ChooseStep: View {
 
             social(.google)
             social(.facebook)
+
+            legalNotice
         }
+    }
+
+    private var legalNotice: some View {
+        let terms = SitePage.terms.url?.absoluteString ?? ""
+        let privacy = SitePage.privacy.url?.absoluteString ?? ""
+        return Text("By continuing, you agree to our [Terms](\(terms)) and [Privacy Policy](\(privacy)).")
+            .font(BGFont.sans(13))
+            .foregroundStyle(BGColor.ink2)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
     }
 
     private func social(_ provider: BGProvider) -> some View {
@@ -139,7 +157,7 @@ struct NameStep: View {
                 .textContentType(.givenName)
             BGTextField("Last name", text: $model.lastName)
                 .textContentType(.familyName)
-            BGButton("Continue", isLoading: model.busy == .saveName, fullWidth: true) {
+            BGButton("Create account", isLoading: model.busy == .saveName, fullWidth: true) {
                 Task { await model.saveName() }
             }
         }

@@ -145,7 +145,7 @@ struct TripDetailView: View {
                 TripActionButton(model: model, action: card.action, listing: stayListing, actions: actions)
             }
             BGRow(booking.isGuest ? "Message host" : "Message guest", showsDivider: false, action: message) {
-                Image(systemName: "message.fill")
+                Image(systemName: "message")
             }
             .disabled(isMessaging)
             if let address = model.stay?.address, !address.lines.isEmpty { TripAddressPart(address: address) }
@@ -205,7 +205,7 @@ struct TripDetailView: View {
                     Image(systemName: "envelope")
                 }
                 BGRow("Visit the help center", showsDivider: false, action: { page = .help }) {
-                    Image(systemName: "questionmark.circle.fill")
+                    Image(systemName: "questionmark.circle")
                 }
             }
         }

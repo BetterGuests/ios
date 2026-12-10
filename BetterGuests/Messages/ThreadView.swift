@@ -12,6 +12,7 @@ struct ThreadView: View {
 
     @State private var loaded: ThreadModel?
     @State private var draft = ""
+    @State private var sentCount = 0
     @State private var stub: String?
     @State private var reporting = false
     @State private var showsPeople = LaunchOptions.flag("peopleopen")
@@ -587,7 +588,10 @@ struct ThreadView: View {
                 .frame(minHeight: 44)
                 .accessibilityLabel(Text("Message to \(conversation.counterpartyName)"))
             Button {
-                if loaded?.send(draft) != nil { draft = "" }
+                if loaded?.send(draft) != nil {
+                    draft = ""
+                    sentCount += 1
+                }
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .semibold))
@@ -597,6 +601,7 @@ struct ThreadView: View {
                     .contentShape(Circle().inset(by: -4))
             }
             .buttonStyle(BGPressStyle())
+            .sensoryFeedback(.impact(weight: .medium), trigger: sentCount)
             .disabled(!canSend)
             .opacity(canSend ? 1 : 0.35)
             .padding(4)

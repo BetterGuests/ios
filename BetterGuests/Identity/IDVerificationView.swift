@@ -106,7 +106,7 @@ private struct IDDisclosureView: View {
                 Text(IDDisclosure.consentLabel)
             }
             if let message = model.message { BGBanner(.error, message: message) }
-            BGButton("Continue", variant: .accent, isLoading: model.starting, fullWidth: true) {
+            BGButton("Agree and start", variant: .accent, isLoading: model.starting, fullWidth: true) {
                 Task { await model.start() }
             }
             .disabled(!model.consented)
@@ -164,7 +164,7 @@ private struct IDCaptureView: View {
                 .disabled(model.isLocked)
                 .accessibilityAddTraits(model.effectiveKind == type ? .isSelected : [])
             }
-            BGButton("Continue", variant: .accent, fullWidth: true) {
+            BGButton("Continue to photos", variant: .accent, fullWidth: true) {
                 model.go(model.askIssuer ? .issuer : IDFlow.nextOpenStep(sides: model.sides, uploaded: model.session?.sidesUploaded ?? []))
             }
         }
@@ -199,7 +199,7 @@ private struct IDCaptureView: View {
                             .foregroundStyle(BGColor.ink2)
                     }
                 }
-                BGButton("Continue", variant: .accent, fullWidth: true) { model.advance() }
+                BGButton("Continue to photos", variant: .accent, fullWidth: true) { model.advance() }
                     .disabled(model.issuerBlocks)
             }
         }
@@ -210,7 +210,7 @@ private struct IDCaptureView: View {
         let sending = model.uploading == side
         return VStack(alignment: .leading, spacing: BGSpace.control) {
             frame(for: side)
-                .overlay { if sending { ProgressView() } }
+                .overlay { if sending { BGBrandLoader("Uploading photo") } }
             Text(added ? "Added" : side.hint)
                 .font(BGFont.sans(15))
                 .foregroundStyle(BGColor.ink2)
@@ -218,7 +218,7 @@ private struct IDCaptureView: View {
                 Text(tip).font(BGFont.sans(14, weight: .medium)).foregroundStyle(BGColor.error)
             }
             if added {
-                BGButton("Continue", variant: .accent, fullWidth: true) { model.advance() }
+                BGButton("Use this photo", variant: .accent, fullWidth: true) { model.advance() }
             }
             BGButton(
                 added ? "Retake" : (side == .selfie ? "Take selfie" : "Take photo"),

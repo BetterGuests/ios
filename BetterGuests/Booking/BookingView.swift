@@ -191,7 +191,7 @@ struct BookingView: View {
                 .font(BGFont.sans(13))
                 .foregroundStyle(BGColor.ink2)
             if isRequested {
-                BGButton("Done", size: .md, fullWidth: true) { dismiss() }
+                BGButton("Back to stay", size: .md, fullWidth: true) { dismiss() }
             } else {
                 BGButton("Request", size: .md, isLoading: isSending, fullWidth: true) {
                     if session.user == nil {
@@ -207,6 +207,7 @@ struct BookingView: View {
         .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
         .liftedCard(radius: BGRadius.card)
+        .sensoryFeedback(trigger: isRequested) { _, requested in requested ? .success : nil }
     }
 
     private func changeable(_ title: String, value: String, label: String, action: @escaping () -> Void) -> some View {

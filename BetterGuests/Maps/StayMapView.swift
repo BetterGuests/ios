@@ -219,9 +219,9 @@ struct StayMapView: View {
         Button { choose(place) } label: {
             HStack(spacing: BGSpace.control) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(place.name).font(BGFont.sans(15, weight: .medium)).lineLimit(1)
+                    Text(place.name).font(BGFont.sans(15, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                     if let detail = place.detail, !detail.isEmpty {
-                        Text(detail).font(BGFont.sans(13)).foregroundStyle(BGColor.ink2).lineLimit(1)
+                        Text(detail).font(BGFont.sans(13)).foregroundStyle(BGColor.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -245,11 +245,11 @@ struct StayMapView: View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(place.name).font(BGFont.sans(15, weight: .semibold)).lineLimit(1)
+                    Text(place.name).font(BGFont.sans(15, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     Text("\(Miles.format(kilometers: place.distanceKm)) from \(listing.title)")
                         .font(BGFont.sans(13))
                         .foregroundStyle(BGColor.ink2)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 BGCloseButton("Back to search") {
@@ -396,7 +396,7 @@ struct NearbyMapCard: View {
             .overlay(alignment: .bottom) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
-                    Text("Search near \(listing.title)").font(BGFont.sans(16)).lineLimit(1)
+                    Text("Search near \(listing.title)").font(BGFont.sans(16)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(BGColor.ink2)

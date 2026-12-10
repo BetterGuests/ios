@@ -131,7 +131,7 @@ struct ExploreView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
-                Text(searchSummary).lineLimit(1)
+                Text(searchSummary).fixedSize(horizontal: false, vertical: true)
             }
             .font(BGFont.sans(15, weight: .medium))
             .foregroundStyle(Color(red: 0.12, green: 0.11, blue: 0.09))

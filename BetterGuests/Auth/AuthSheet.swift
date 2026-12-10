@@ -103,7 +103,7 @@ private struct SignInNotice: ViewModifier {
                 AuthSheet().environment(session)
             }
             .alert(title, isPresented: $showsAlert) {
-                Button("OK", role: .cancel) { isPresented = false }
+                Button("Close", role: .cancel) { isPresented = false }
             } message: {
                 Text("Use the website for now.")
             }

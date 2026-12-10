@@ -256,10 +256,11 @@ struct MapSearchView: View {
                         Text(place.isEmpty ? "Homes nearby" : place).font(BGFont.sans(14, weight: .semibold))
                         Text(summary).font(BGFont.sans(12)).foregroundStyle(BGColor.ink2)
                     }
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(BGColor.ink)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(minHeight: 52)
                     .background(BGColor.card, in: Capsule())
                     .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
                     .environment(\.colorScheme, .light)

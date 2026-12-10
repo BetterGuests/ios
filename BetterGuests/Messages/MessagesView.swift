@@ -122,7 +122,7 @@ struct MessagesView: View {
                     }
                 }
                 .foregroundStyle(BGColor.ink)
-                .lineLimit(1)
+                .lineLimit(2)
             }
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -162,7 +162,7 @@ struct RemovalNote: View {
             .font(BGFont.sans(13))
             .italic()
             .foregroundStyle(BGColor.ink3)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: MessageRemovals.noteHeight, alignment: .leading)
             .padding(.leading, 44)
             .opacity(isSettled || reduceMotion ? 1 : 0)

@@ -137,7 +137,7 @@ struct EditProfileSheet: View {
         VStack(spacing: 12) {
             BGDivider()
             VStack(spacing: 12) {
-                BGButton("Done", variant: .dark, isLoading: isSaving, fullWidth: true, action: submit)
+                BGButton("Save profile", variant: .dark, isLoading: isSaving, fullWidth: true, action: submit)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 8)
@@ -160,6 +160,7 @@ struct EditProfileSheet: View {
             do {
                 try await save(draft)
                 dismiss()
+                BGErrorToast.show("Profile saved", tone: .success)
             } catch {
                 BGErrorToast.show(AuthCopy.describe(error))
             }

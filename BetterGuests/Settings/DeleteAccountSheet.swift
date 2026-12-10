@@ -52,7 +52,7 @@ struct DeleteAccountSheet: View {
     private var content: some View {
         switch preview {
         case .loading:
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 24)
+            BGBrandLoader("Checking your account").padding(.top, 24)
         case .failed:
             BGBanner(.error, message: "We couldn’t check your account.")
             BGButton("Try again", variant: .secondary, size: .md) { Task { await load() } }
