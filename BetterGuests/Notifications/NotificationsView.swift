@@ -26,7 +26,7 @@ struct NotificationsView: View {
     @ViewBuilder
     private var content: some View {
         if !model.hasLoaded && !model.loadFailed {
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            NotificationListSkeleton()
         } else if model.loadFailed {
             EmptyPanel(
                 image: "camp-lantern.webp",

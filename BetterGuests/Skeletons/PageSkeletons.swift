@@ -76,6 +76,30 @@ struct ConversationListSkeleton: View {
     }
 }
 
+struct NotificationListSkeleton: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<5, id: \.self) { _ in row }
+        }
+        .loadingGroup("Loading notifications")
+    }
+
+    private var row: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Color.clear.frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 4) {
+                SkeletonText(width: 180, line: 20)
+                SkeletonText(width: 250, line: 18)
+                SkeletonText(width: 90, line: 17)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { BGColor.hairline.frame(height: 1) }
+    }
+}
+
 struct ThreadSkeleton: View {
     private static let bubbles: [(width: CGFloat, height: CGFloat, isMine: Bool)] = [
         (220, 56, false), (170, 40, true), (140, 40, false), (230, 56, true), (180, 40, false),
