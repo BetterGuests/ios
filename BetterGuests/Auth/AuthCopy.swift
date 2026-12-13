@@ -1,3 +1,4 @@
+import AuthenticationServices
 import ClerkKit
 import Foundation
 
@@ -15,6 +16,7 @@ enum AuthCopy {
     private static let notAPerson = "Human check failed. Try again."
     private static let network = "Check your connection and try again."
     private static let fallback = "Something went wrong. Try again."
+    static let appleUnavailable = "Apple sign-in did not finish. Check you are signed in to your Apple Account in Settings, or use your email."
 
     private static let byCode: [String: String] = [
         "form_code_incorrect": wrongCode,
@@ -37,6 +39,7 @@ enum AuthCopy {
     static func describe(_ error: any Error) -> String {
         if let error = error as? ClerkAPIError { return byCode[error.code] ?? fallback }
         if error is URLError { return network }
+        if error is ASAuthorizationError { return appleUnavailable }
         return fallback
     }
 

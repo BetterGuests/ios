@@ -142,7 +142,12 @@ final class AuthModel {
 
     func signIn(with provider: BGProvider) async {
         await perform(.provider(provider)) {
-            let result = try await Clerk.shared.auth.signInWithOAuth(provider: provider.oauth)
+            let result: TransferFlowResult
+            if provider == .apple {
+                result = try await Clerk.shared.auth.signInWithApple()
+            } else {
+                result = try await Clerk.shared.auth.signInWithOAuth(provider: provider.oauth)
+            }
             switch result {
             case .signIn(let signIn):
                 guard signIn.status == .complete else { return self.problem = AuthCopy.extraStep }
@@ -222,6 +227,8 @@ final class AuthModel {
         do {
             try await work()
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            return
+        } catch let error as ASAuthorizationError where error.code == .canceled {
             return
         } catch is CancellationError {
             return

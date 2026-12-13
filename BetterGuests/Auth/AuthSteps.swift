@@ -77,6 +77,7 @@ struct ChooseStep: View {
 
             BGDivider("or")
 
+            social(.apple)
             social(.google)
             social(.facebook)
 
