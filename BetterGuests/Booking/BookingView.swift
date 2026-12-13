@@ -31,6 +31,7 @@ struct BookingView: View {
     @State private var asksSignIn = false
     @State private var isSending = false
     @State private var isRequested = false
+    @State private var needsBasics = false
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
 
@@ -93,6 +94,11 @@ struct BookingView: View {
         .background(BGColor.ground)
         .sheet(item: $editor) { editorSheet($0).presentationDragIndicator(.visible) }
         .signInNotice(isPresented: $asksSignIn)
+        .sheet(isPresented: $needsBasics) {
+            AccountBasicsSheet(api: MemberAPI(client: client, session: session.provider)) {
+                Task { await sendRequest() }
+            }
+        }
         .task { await loadAvailability() }
         .errorToast(availabilityFailed ? "We could not check which dates are taken." : nil)
         .task(id: QuoteRequest(dates: stayDates, attempt: quoteAttempt)) { await loadQuote() }
@@ -276,6 +282,8 @@ struct BookingView: View {
             try await client.requestBooking(request, token: await session.provider.token())
             isRequested = true
         } catch is CancellationError {
+        } catch where Trust.missingSteps(in: error) != nil {
+            needsBasics = true
         } catch {
             BGErrorToast.show(APIError.reason(for: error))
         }
