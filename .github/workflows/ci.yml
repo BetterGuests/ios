@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: apps/ios
+
+      - uses: actions/checkout@v4
+        with:
+          repository: BetterGuests/brand
+          token: ${{ secrets.BRAND_REPO_TOKEN }}
+          path: systems/brand
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
+      - name: Pick an iPhone simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [(runtime, d) for runtime, items in devices.items() if "iOS" in runtime for d in items if d["name"].startswith("iPhone")]
+          phones.sort(key=lambda pair: pair[0])
+          print(phones[-1][1]["udid"])
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve packages
+        working-directory: apps/ios
+        run: xcodebuild -resolvePackageDependencies -project BetterGuests.xcodeproj -scheme BetterGuests
+
+      - name: Build and test (Debug, bundled fixtures, no keys)
+        working-directory: apps/ios
+        run: |
+          xcodebuild test \
+            -project BetterGuests.xcodeproj \
+            -scheme BetterGuests \
+            -configuration Debug \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO
