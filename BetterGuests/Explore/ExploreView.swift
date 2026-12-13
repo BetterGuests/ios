@@ -30,6 +30,7 @@ struct ExploreView: View {
             FiltersSheet(model: model)
         }
         .signInNotice(isPresented: $asksSignIn)
+        .task(id: model.searchRequest) { await model.search() }
     }
 
     private var pinnedSearch: some View {
@@ -192,6 +193,9 @@ struct ExploreView: View {
             EmptyPanel(image: "house.webp", title: "No stays yet", actionLabel: "Check again") {
                 Task { await model.load() }
             }
+        case .ready where model.showsResults && model.isWaitingForSearch:
+            BGRowSkeleton(gutter: Self.gutter)
+            BGRowSkeleton(gutter: Self.gutter)
         case .ready(let listings):
             if model.showsResults {
                 searchResults(model.matches(in: listings))
@@ -232,7 +236,18 @@ struct ExploreView: View {
             BGButton("Map", variant: .secondary, size: .sm, systemImage: "map") { openMap("") }
             BGButton("Clear", variant: .ghost, size: .sm) { model.clearSearch() }
         }
-        if matches.isEmpty {
+        if matches.isEmpty, let found = model.serverSearch {
+            let empty = SearchEmptyState(found, place: model.searchRequest.trimmedPlace, filteredOut: !found.listings.isEmpty)
+            EmptyPanel(
+                image: "house.webp",
+                title: empty.title,
+                message: empty.message,
+                actionLabel: found.listings.isEmpty ? "Clear search" : "Clear filters"
+            ) {
+                if found.listings.isEmpty { model.clearSearch() } else { model.filters = StayFilters() }
+            }
+            if !found.suggestions.isEmpty { suggestedPlaces(found.suggestions) }
+        } else if matches.isEmpty {
             EmptyPanel(image: "house.webp", title: "No stays match", actionLabel: "Clear search") {
                 model.clearSearch()
             }
@@ -254,6 +269,24 @@ struct ExploreView: View {
                     action: { open(listing) }
                 )
                 .padding(.horizontal, 8)
+            }
+        }
+    }
+
+    private func suggestedPlaces(_ places: [DestinationSuggestion]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(places) { place in
+                Button { model.query = place.name } label: {
+                    HStack {
+                        Text(place.title).font(BGFont.sans(16, weight: .medium))
+                        Spacer()
+                        Text(place.staysLabel).font(BGFont.sans(14)).foregroundStyle(BGColor.ink2)
+                    }
+                    .foregroundStyle(BGColor.ink)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(BGPressStyle())
             }
         }
     }

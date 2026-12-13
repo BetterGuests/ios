@@ -17,6 +17,7 @@ struct SearchSheet: View {
     @State private var place = ""
     @State private var when = SearchWhen()
     @State private var guests = GuestCounts()
+    @State private var suggestions: [DestinationSuggestion] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: BGSpace.control) {
@@ -57,6 +58,20 @@ struct SearchSheet: View {
             BGTextField("Where", text: $place)
                 .submitLabel(.search)
                 .onSubmit(apply)
+                .task(id: place) {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard !Task.isCancelled else { return }
+                    suggestions = await model.suggestDestinations(place)
+                }
+            if !suggestions.isEmpty {
+                blockTitle("Places with stays")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(suggestions) { suggestion in placeRow(suggestion) }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
         case .dates:
             BGSegmented(
                 "Date mode",
@@ -86,6 +101,29 @@ struct SearchSheet: View {
             }
         }
         .scrollIndicators(.hidden)
+    }
+
+    private func placeRow(_ suggestion: DestinationSuggestion) -> some View {
+        Button {
+            place = suggestion.name
+            apply()
+        } label: {
+            HStack {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(.system(size: 16, weight: .light))
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(suggestion.title).font(BGFont.sans(16, weight: .medium))
+                    Text(suggestion.staysLabel).font(BGFont.sans(13)).foregroundStyle(BGColor.ink2)
+                }
+                Spacer()
+            }
+            .foregroundStyle(BGColor.ink)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(BGPressStyle())
     }
 
     private func blockTitle(_ text: String) -> some View {
