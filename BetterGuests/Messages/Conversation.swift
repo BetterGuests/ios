@@ -103,8 +103,14 @@ struct ChatMessage: Decodable, Identifiable, Equatable, Sendable {
     var details: String? = nil
     var removed: Bool? = nil
     var delivery: MessageDelivery? = nil
+    var imageUrl: String? = nil
+    var localPhoto: Data? = nil
 
     var isRemoved: Bool { removed == true }
+
+    var photoURL: URL? { imageUrl.flatMap { $0.isEmpty ? nil : URL(string: $0) } }
+
+    var hasPhoto: Bool { photoURL != nil || localPhoto != nil }
 
     var asRemovalNote: ChatMessage {
         var note = self
@@ -112,6 +118,8 @@ struct ChatMessage: Decodable, Identifiable, Equatable, Sendable {
         note.details = nil
         note.reactions = []
         note.replyTo = nil
+        note.imageUrl = nil
+        note.localPhoto = nil
         note.removed = true
         return note
     }

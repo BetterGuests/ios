@@ -20,6 +20,7 @@ final class ThreadModel {
     @ObservationIgnored private let emit: (RealtimeFrame) -> Void
     @ObservationIgnored private let wait: (Double) async -> Void
     @ObservationIgnored private var outbox: [String: OutgoingMessage] = [:]
+    @ObservationIgnored private var photos: [String: Data] = [:]
     @ObservationIgnored private var pinger = TypingPinger()
     @ObservationIgnored private var theyAreHere = false
     @ObservationIgnored private var typingTimeout: Task<Void, Never>?
@@ -115,7 +116,30 @@ final class ThreadModel {
     }
 
     @discardableResult
+    func sendPhoto(_ jpeg: Data) -> Task<Void, Never>? {
+        guard !jpeg.isEmpty, jpeg.count <= ChatPhoto.maximumBytes, case .ready = page else { return nil }
+        let id = UUID().uuidString.lowercased()
+        let pending = ChatMessage(
+            id: id,
+            senderRole: conversation.role,
+            body: "",
+            createdAt: Date.now.formatted(.iso8601),
+            delivery: .sending,
+            localPhoto: jpeg
+        )
+        photos[id] = jpeg
+        handedBack = nil
+        edit { $0 = ThreadLog.merge($0, [pending]) }
+        ownSends += 1
+        return Task { await deliverPhoto(id) }
+    }
+
+    @discardableResult
     func retry(_ id: String) -> Task<Void, Never>? {
+        if outbox[id] == nil, photos[id] != nil {
+            setDelivery(.sending, id: id)
+            return Task { await deliverPhoto(id) }
+        }
         guard let outgoing = outbox[id] else { return nil }
         let replyTo = messages.first { $0.id == id }?.replyTo
         setDelivery(.sending, id: id)
@@ -124,6 +148,7 @@ final class ThreadModel {
 
     func discard(_ id: String) {
         outbox[id] = nil
+        photos[id] = nil
     }
 
     func react(_ message: ChatMessage, with emoji: String) async {
@@ -237,7 +262,11 @@ final class ThreadModel {
                 replyTo: replyTo
             )
             outbox[outgoing.id] = nil
-            edit { $0 = ThreadLog.merge($0, [sent]) }
+            var shown = sent
+            if !shown.hasPhoto, outgoing.imageKey != nil {
+                shown.localPhoto = messages.first { $0.id == outgoing.id }?.localPhoto
+            }
+            edit { $0 = ThreadLog.merge($0, [shown]) }
         } catch {
             if ThreadLog.isRetryable(error), attempt < ThreadLog.maximumAttempts {
                 await wait(ThreadLog.retryDelay(attempt: attempt))
@@ -246,12 +275,32 @@ final class ThreadModel {
             } else if ThreadLog.isRefusedContent(error) {
                 outbox[outgoing.id] = nil
                 edit { $0.removeAll { $0.id == outgoing.id } }
-                handedBack = outgoing.body
+                if !outgoing.body.isEmpty { handedBack = outgoing.body }
                 BGErrorToast.show(APIError.reason(for: error))
             } else {
                 setDelivery(.failed, id: outgoing.id)
                 BGErrorToast.show(APIError.reason(for: error))
             }
+        }
+    }
+
+    private func deliverPhoto(_ id: String) async {
+        guard let jpeg = photos[id] else { return }
+        do {
+            let key = try await api.uploadChatPhoto(jpeg, conversationID: conversation.id)
+            guard photos.removeValue(forKey: id) != nil else { return }
+            let outgoing = OutgoingMessage(id: id, body: "", replyToId: nil, imageKey: key)
+            outbox[id] = outgoing
+            await deliver(outgoing, replyTo: nil)
+        } catch is CancellationError {
+        } catch {
+            if ThreadLog.isRefusedContent(error) {
+                photos[id] = nil
+                edit { $0.removeAll { $0.id == id } }
+            } else {
+                setDelivery(.failed, id: id)
+            }
+            BGErrorToast.show(APIError.reason(for: error))
         }
     }
 
