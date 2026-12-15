@@ -1,4 +1,5 @@
 import BetterGuestsUI
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -21,6 +22,8 @@ struct ThreadView: View {
     @State private var showsReconnecting = false
     @State private var notice: String?
     @State private var deletingHere: Set<String> = []
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var isPreparingPhoto = false
     @FocusState private var isWriting: Bool
     @Environment(RealtimeClient.self) private var realtime
     @Environment(\.scenePhase) private var scenePhase
@@ -327,21 +330,29 @@ struct ThreadView: View {
     }
 
     private func bubble(_ message: ChatMessage, mine: Bool, tail: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(message.shownText)
-                .font(BGFont.sans(15))
-            Group {
-                if message.automatic == true {
-                    Text(message.private == true ? "Automatic · Private stay details" : "Automatic")
-                }
-                switch message.delivery {
-                case .sending: Text("Sending")
-                case .failed: EmptyView()
-                case nil: Text(Dates.clock(message.createdAt))
-                }
+        VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+            if message.hasPhoto { photo(message) }
+            if message.hasPhoto && message.shownText.isEmpty {
+                stamp(message)
+                    .foregroundStyle(BGColor.ink2)
+                    .padding(.horizontal, 4)
+            } else {
+                textBubble(message, mine: mine, tail: tail)
             }
-            .font(BGFont.sans(11))
-            .opacity(mine ? 0.85 : 0.65)
+        }
+        .opacity(message.delivery == .failed ? 0.8 : 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(mine ? "You" : conversation.counterpartyName): \(message.hasPhoto ? "Photo. " : "")\(message.shownText)"))
+    }
+
+    private func textBubble(_ message: ChatMessage, mine: Bool, tail: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if !message.shownText.isEmpty {
+                Text(message.shownText)
+                    .font(BGFont.sans(15))
+            }
+            stamp(message)
+                .opacity(mine ? 0.85 : 0.65)
         }
         .foregroundStyle(mine ? BGColor.bubbleSentInk : BGColor.ink)
         .padding(.horizontal, 14)
@@ -350,9 +361,46 @@ struct ThreadView: View {
             mine ? BGColor.bubbleSent : BGColor.bubbleReceived,
             in: bubbleShape(mine: mine, tail: tail)
         )
-        .opacity(message.delivery == .failed ? 0.8 : 1)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(mine ? "You" : conversation.counterpartyName): \(message.shownText)"))
+    }
+
+    private func stamp(_ message: ChatMessage) -> some View {
+        Group {
+            if message.automatic == true {
+                Text(message.private == true ? "Automatic · Private stay details" : "Automatic")
+            }
+            switch message.delivery {
+            case .sending: Text("Sending")
+            case .failed: EmptyView()
+            case nil: Text(Dates.clock(message.createdAt))
+            }
+        }
+        .font(BGFont.sans(11))
+    }
+
+    @ViewBuilder
+    private func photo(_ message: ChatMessage) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        Group {
+            if let data = message.localPhoto, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if let url = message.photoURL {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else if phase.error != nil {
+                        Image(systemName: "photo")
+                            .font(.system(size: 28, weight: .light))
+                            .foregroundStyle(BGColor.ink3)
+                    } else {
+                        ProgressView()
+                    }
+                }
+            }
+        }
+        .frame(width: 220, height: 220)
+        .background(BGColor.sunken)
+        .clipShape(shape)
+        .accessibilityHidden(true)
     }
 
     private func bubbleShape(mine: Bool, tail: Bool) -> UnevenRoundedRectangle {
@@ -578,12 +626,24 @@ struct ThreadView: View {
     private var entry: some View {
         let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(alignment: .bottom, spacing: 4) {
+            PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                Image(systemName: isPreparingPhoto ? "hourglass" : "photo")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(BGColor.ink2)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(BGPressStyle())
+            .disabled(isPreparingPhoto || loaded == nil)
+            .padding(.leading, 4)
+            .accessibilityLabel(Text("Send a photo"))
+            .onChange(of: pickedPhoto) { Task { await sendPicked() } }
             TextField("Write a message", text: $draft, axis: .vertical)
                 .focused($isWriting)
                 .font(BGFont.sans(16))
                 .foregroundStyle(BGColor.ink)
                 .lineLimit(1...5)
-                .padding(.leading, 16)
+                .padding(.leading, 4)
                 .padding(.vertical, 11)
                 .frame(minHeight: 44)
                 .accessibilityLabel(Text("Message to \(conversation.counterpartyName)"))
@@ -609,6 +669,20 @@ struct ThreadView: View {
         }
         .background(BGColor.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(BGColor.hairline, lineWidth: 1) }
+    }
+
+    private func sendPicked() async {
+        guard let item = pickedPhoto else { return }
+        pickedPhoto = nil
+        isPreparingPhoto = true
+        defer { isPreparingPhoto = false }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let image = UIImage(data: data),
+              let jpeg = ChatPhoto.jpeg(from: image) else {
+            BGErrorToast.show("That photo could not be read. Pick another.")
+            return
+        }
+        if loaded?.sendPhoto(jpeg) != nil { sentCount += 1 }
     }
 }
 

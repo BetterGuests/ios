@@ -8,6 +8,7 @@ struct OutgoingMessage: Encodable, Equatable, Sendable {
     let id: String
     let body: String
     let replyToId: String?
+    var imageKey: String? = nil
 }
 
 struct ReactionGroup: Equatable, Identifiable {
