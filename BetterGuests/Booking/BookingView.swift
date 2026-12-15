@@ -11,6 +11,17 @@ private struct QuoteReply {
     let quote: Quote?
 }
 
+private struct CheckoutAsk: Equatable {
+    let request: CheckoutQuoteRequest?
+    let isSignedIn: Bool
+    let attempt: Int
+}
+
+private struct CheckoutReply {
+    let request: CheckoutQuoteRequest
+    let result: Result<CheckoutQuote, CheckoutQuoteProblem>
+}
+
 private enum BookingEditor: String, Identifiable {
     case dates, guests
 
@@ -31,6 +42,12 @@ struct BookingView: View {
     @State private var asksSignIn = false
     @State private var isSending = false
     @State private var isRequested = false
+    @State private var flow: ReserveFlow
+    @State private var checkoutReply: CheckoutReply?
+    @State private var checkoutAttempt = 0
+    @State private var checkoutPage: CheckoutPage?
+    @State private var isReserving = false
+    @State private var opensCheckoutOnLoad = LaunchOptions.flag("reserve")
     @State private var needsBasics = false
     @State private var needsID = false
     @State private var finishedBlocks: Set<BookingBlock> = []
@@ -43,8 +60,11 @@ struct BookingView: View {
         self.client = client
         var party = guests
         party.adults = max(party.adults, 1)
+        var flow = ReserveFlow()
+        if dates.nights == 0 { flow.settle(with: nil) }
         _selection = State(initialValue: dates)
         _guests = State(initialValue: party)
+        _flow = State(initialValue: flow)
     }
 
     private var minimumNights: Int { max(listing.minimumNights ?? 1, 1) }
@@ -69,8 +89,8 @@ struct BookingView: View {
         return StayLine.tooShort(nights: selection.nights, minimum: required)
     }
 
-    private var isBookable: Bool {
-        guard let start = selection.start, let end = selection.end, listing.price != nil else { return false }
+    private var stayFits: Bool {
+        guard let start = selection.start, let end = selection.end else { return false }
         if case .loading = quote { return false }
         return tooShort == nil
             && start >= .today
@@ -78,9 +98,32 @@ struct BookingView: View {
             && guests.seated <= (listing.maxGuests ?? guests.seated)
     }
 
+    private var isBookable: Bool {
+        listing.price != nil && stayFits
+    }
+
+    private var checkoutRequest: CheckoutQuoteRequest? {
+        guard flow.mode == .reserve, let stayDates else { return nil }
+        return CheckoutQuoteRequest(dates: stayDates, guests: guests)
+    }
+
+    private var checkout: Result<CheckoutQuote, CheckoutQuoteProblem>? {
+        guard let checkoutReply, checkoutReply.request == checkoutRequest else { return nil }
+        return checkoutReply.result
+    }
+
+    private var closedCheckout: Bool { flow.hasClosedCheckout(for: checkoutRequest) }
+
+    private var canReserve: Bool {
+        guard stayFits, !isReserving else { return false }
+        guard session.user != nil else { return true }
+        if case .success? = checkout { return true }
+        return false
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            BGTopBar("Request to book", onBack: { dismiss() }, isClose: true)
+            topBar
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
             ScrollView {
@@ -110,6 +153,32 @@ struct BookingView: View {
         .task { await loadAvailability() }
         .errorToast(availabilityFailed ? "We could not check which dates are taken." : nil)
         .task(id: QuoteRequest(dates: stayDates, attempt: quoteAttempt)) { await loadQuote() }
+        .task(id: CheckoutAsk(request: checkoutRequest, isSignedIn: session.user != nil, attempt: checkoutAttempt)) {
+            await loadCheckoutQuote()
+        }
+        .onChange(of: checkoutRequest) { _, request in flow.stayChanged(to: request) }
+        .sheet(item: $checkoutPage, onDismiss: { flow.checkoutClosed(for: checkoutRequest) }) { page in
+            SecureCheckoutView(url: page.url)
+                .ignoresSafeArea()
+        }
+    }
+
+    @ViewBuilder
+    private var topBar: some View {
+        switch flow.mode {
+        case .deciding:
+            BGTopBar(onBack: { dismiss() }, isClose: true) {
+                SkeletonText(width: 150, line: 30)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Loading"))
+            }
+        case .request:
+            BGTopBar("Request to book", onBack: { dismiss() }, isClose: true)
+        case .reserve:
+            BGTopBar("Reserve", onBack: { dismiss() }, isClose: true)
+        }
     }
 
     private var stayCard: some View {
@@ -143,7 +212,9 @@ struct BookingView: View {
             Text("Price details")
                 .font(BGFont.sans(16, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
-            if let price = listing.price, selection.nights > 0 {
+            if flow.mode == .reserve {
+                checkoutPrice
+            } else if let price = listing.price, selection.nights > 0 {
                 switch quote {
                 case .loading:
                     PriceSkeleton()
@@ -162,21 +233,63 @@ struct BookingView: View {
                         totalCents: stayCents
                     )
                 }
-                if let tooShort {
-                    Text(tooShort)
-                        .font(BGFont.sans(14, weight: .medium))
-                        .foregroundStyle(BGColor.error)
-                }
+                tooShortNote
             } else {
-                Text(minimumNights > 1 ? "Minimum \(minimumNights) nights" : "Add dates to see your total")
-                    .font(BGFont.sans(14))
-                    .foregroundStyle(BGColor.ink2)
+                addDatesNote
             }
         }
         .foregroundStyle(BGColor.ink)
         .padding(BGSpace.control)
         .frame(maxWidth: .infinity, alignment: .leading)
         .liftedCard(radius: BGRadius.card)
+    }
+
+    @ViewBuilder
+    private var checkoutPrice: some View {
+        if stayDates == nil {
+            addDatesNote
+        } else if session.user == nil {
+            note("Sign in to see the full price, with fees and taxes.")
+        } else {
+            switch checkout {
+            case nil:
+                PriceSkeleton()
+            case .success(let quote)?:
+                ForEach(Array(quote.lines.enumerated()), id: \.offset) { _, item in
+                    line(item.label, item.amount(currency: quote.currency))
+                }
+                BGDivider()
+                line(quote.totalLabel, quote.total, weight: .semibold)
+            case .failure(let problem)?:
+                if let message = problem.message { note(message) }
+                if problem.canRetry {
+                    BGButton("Try again", variant: .secondary, size: .sm) { retryCheckoutQuote() }
+                }
+                if problem == .taken {
+                    BGButton("Change dates", variant: .secondary, size: .sm) { editor = .dates }
+                }
+            }
+            tooShortNote
+        }
+    }
+
+    @ViewBuilder
+    private var tooShortNote: some View {
+        if let tooShort {
+            Text(tooShort)
+                .font(BGFont.sans(14, weight: .medium))
+                .foregroundStyle(BGColor.error)
+        }
+    }
+
+    private var addDatesNote: some View {
+        note(minimumNights > 1 ? "Minimum \(minimumNights) nights" : "Add dates to see your total")
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(BGFont.sans(14))
+            .foregroundStyle(BGColor.ink2)
     }
 
     @ViewBuilder
@@ -196,26 +309,10 @@ struct BookingView: View {
 
     private var requestCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(isRequested ? "Requested" : "Your request")
-                .font(BGFont.sans(16, weight: .semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text(isRequested
-                ? "\(listing.title) is waiting on your host. Find it in Trips."
-                : "Your host confirms your request, then you pay the host directly.")
-                .font(BGFont.sans(13))
-                .foregroundStyle(BGColor.ink2)
-            if isRequested {
-                BGButton("Back to stay", size: .md, fullWidth: true) { dismiss() }
-            } else {
-                BGButton("Request", size: .md, isLoading: isSending, fullWidth: true) {
-                    if session.user == nil {
-                        asksSignIn = true
-                    } else {
-                        finishedBlocks = []
-                        Task { await sendRequest() }
-                    }
-                }
-                .disabled(!isBookable || isSending)
+            switch flow.mode {
+            case .deciding: decidingContent
+            case .request: requestContent
+            case .reserve: reserveContent
             }
         }
         .foregroundStyle(BGColor.ink)
@@ -223,6 +320,68 @@ struct BookingView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .liftedCard(radius: BGRadius.card)
         .sensoryFeedback(trigger: isRequested) { _, requested in requested ? .success : nil }
+        .sensoryFeedback(trigger: checkoutPage) { _, page in page == nil ? nil : .selection }
+    }
+
+    @ViewBuilder
+    private var requestContent: some View {
+        cardHeading(isRequested ? "Requested" : "Your request")
+        cardCopy(isRequested
+            ? "\(listing.title) is waiting on your host. Find it in Trips."
+            : "Your host confirms your request, then you pay the host directly.")
+        if isRequested {
+            BGButton("Back to stay", size: .md, fullWidth: true) { dismiss() }
+        } else {
+            BGButton("Request", size: .md, isLoading: isSending, fullWidth: true) {
+                if session.user == nil {
+                    asksSignIn = true
+                } else {
+                    finishedBlocks = []
+                    Task { await sendRequest() }
+                }
+            }
+            .disabled(!isBookable || isSending)
+        }
+    }
+
+    @ViewBuilder
+    private var decidingContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SkeletonText(width: 130, line: 20)
+            SkeletonText(width: 250, line: 17)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading"))
+        BGButton("Book", size: .md, isLoading: true, fullWidth: true) {}
+            .disabled(true)
+    }
+
+    @ViewBuilder
+    private var reserveContent: some View {
+        cardHeading(closedCheckout ? "What happens next" : "Your reservation")
+        cardCopy(closedCheckout
+            ? "If you paid, your host sends your confirmation by email. If you did not finish, open checkout again."
+            : "You pay on your host’s secure checkout, not in Better Guests.")
+        if closedCheckout {
+            BGButton("Open checkout again", size: .md, isLoading: isReserving, fullWidth: true) { startReserving() }
+                .disabled(!canReserve)
+            BGButton("Back to stay", variant: .secondary, size: .md, fullWidth: true) { dismiss() }
+        } else {
+            BGButton("Reserve", size: .md, isLoading: isReserving, fullWidth: true) { startReserving() }
+                .disabled(!canReserve)
+        }
+    }
+
+    private func cardHeading(_ text: String) -> some View {
+        Text(text)
+            .font(BGFont.sans(16, weight: .semibold))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func cardCopy(_ text: String) -> some View {
+        Text(text)
+            .font(BGFont.sans(13))
+            .foregroundStyle(BGColor.ink2)
     }
 
     private func changeable(_ title: String, value: String, label: String, action: @escaping () -> Void) -> some View {
@@ -247,6 +406,8 @@ struct BookingView: View {
             Text(value).monospacedDigit()
         }
         .font(BGFont.sans(14, weight: weight))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(title), \(value)"))
     }
 
     @ViewBuilder
@@ -315,10 +476,97 @@ struct BookingView: View {
     }
 
     private func loadQuote() async {
-        guard let dates = stayDates else { return }
+        guard let dates = stayDates else {
+            flow.settle(with: nil)
+            return
+        }
         let found = try? await client.quote(listingID: listing.id, dates: dates, token: await session.provider.token())
         guard !Task.isCancelled else { return }
         quoteReply = QuoteReply(dates: dates, quote: found)
+        flow.settle(with: found)
+    }
+
+    private func startReserving() {
+        Task { await reserve() }
+    }
+
+    private func reserve() async {
+        guard session.user != nil else {
+            asksSignIn = true
+            return
+        }
+        guard let request = checkoutRequest, !isReserving else { return }
+        isReserving = true
+        defer { isReserving = false }
+        do {
+            let quote = try await client.checkoutQuote(
+                listingID: listing.id,
+                request: request.reserving(),
+                token: await session.provider.token()
+            )
+            guard request == checkoutRequest else { return }
+            checkoutReply = CheckoutReply(request: request, result: .success(quote))
+            guard let url = quote.checkoutURL else {
+                BGErrorToast.show("This checkout link is not secure, so we did not open it.")
+                return
+            }
+            checkoutPage = CheckoutPage(url: url)
+        } catch is CancellationError {
+        } catch {
+            await reserveRefused(CheckoutQuoteProblem(error), for: request)
+        }
+    }
+
+    private func reserveRefused(_ problem: CheckoutQuoteProblem, for request: CheckoutQuoteRequest) async {
+        switch problem {
+        case .closed:
+            flow.fallBackToRequest()
+        case .taken:
+            checkoutReply = CheckoutReply(request: request, result: .failure(.taken))
+            BGErrorToast.show(CheckoutQuoteProblem.takenMessage)
+            await loadAvailability()
+        case .failed(let reason, _):
+            BGErrorToast.show(reason)
+        }
+    }
+
+    private func retryCheckoutQuote() {
+        checkoutReply = nil
+        checkoutAttempt += 1
+    }
+
+    private func loadCheckoutQuote() async {
+        guard let request = checkoutRequest, session.user != nil else { return }
+        if checkoutReply != nil {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+        }
+        let result: Result<CheckoutQuote, CheckoutQuoteProblem>
+        do {
+            let quote = try await client.checkoutQuote(
+                listingID: listing.id,
+                request: request,
+                token: await session.provider.token()
+            )
+            result = .success(quote)
+        } catch is CancellationError {
+            return
+        } catch {
+            result = .failure(CheckoutQuoteProblem(error))
+        }
+        guard !Task.isCancelled else { return }
+        if case .failure(.closed) = result {
+            flow.fallBackToRequest()
+            return
+        }
+        checkoutReply = CheckoutReply(request: request, result: result)
+        if case .failure(.taken) = result { await loadAvailability() }
+        if case .success = result, opensCheckoutOnLoad {
+            opensCheckoutOnLoad = false
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await reserve()
+        }
     }
 
     private func loadAvailability() async {

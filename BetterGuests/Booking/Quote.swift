@@ -20,6 +20,9 @@ struct Quote: Decodable, Equatable, Sendable {
     var guestTier: String? = nil
     var discountPercent: Int? = nil
     var discountCents: Int? = nil
+    var directCheckout: Bool? = nil
+
+    var isDirectCheckout: Bool { directCheckout == true }
 
     var listedStayCents: Int { stayBeforeDiscountCents ?? stayCents }
 
