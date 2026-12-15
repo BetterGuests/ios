@@ -31,6 +31,10 @@ struct BookingView: View {
     @State private var asksSignIn = false
     @State private var isSending = false
     @State private var isRequested = false
+    @State private var needsBasics = false
+    @State private var needsID = false
+    @State private var finishedBlocks: Set<BookingBlock> = []
+    @State private var resumesRequest = false
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
 
@@ -93,6 +97,16 @@ struct BookingView: View {
         .background(BGColor.ground)
         .sheet(item: $editor) { editorSheet($0).presentationDragIndicator(.visible) }
         .signInNotice(isPresented: $asksSignIn)
+        .sheet(isPresented: $needsBasics, onDismiss: resumeRequest) {
+            AccountBasicsSheet(api: MemberAPI(client: client, session: session.provider)) {
+                finish(.basics)
+            }
+        }
+        .fullScreenCover(isPresented: $needsID, onDismiss: resumeRequest) {
+            IDVerificationView(api: MemberAPI(client: client, session: session.provider)) { verified in
+                if verified { finish(.idCheck) }
+            }
+        }
         .task { await loadAvailability() }
         .errorToast(availabilityFailed ? "We could not check which dates are taken." : nil)
         .task(id: QuoteRequest(dates: stayDates, attempt: quoteAttempt)) { await loadQuote() }
@@ -197,6 +211,7 @@ struct BookingView: View {
                     if session.user == nil {
                         asksSignIn = true
                     } else {
+                        finishedBlocks = []
                         Task { await sendRequest() }
                     }
                 }
@@ -277,8 +292,26 @@ struct BookingView: View {
             isRequested = true
         } catch is CancellationError {
         } catch {
-            BGErrorToast.show(APIError.reason(for: error))
+            guard let block = Trust.bookingBlock(in: error), !finishedBlocks.contains(block) else {
+                BGErrorToast.show(APIError.reason(for: error))
+                return
+            }
+            switch block {
+            case .basics: needsBasics = true
+            case .idCheck: needsID = true
+            }
         }
+    }
+
+    private func finish(_ block: BookingBlock) {
+        finishedBlocks.insert(block)
+        resumesRequest = true
+    }
+
+    private func resumeRequest() {
+        guard resumesRequest else { return }
+        resumesRequest = false
+        Task { await sendRequest() }
     }
 
     private func loadQuote() async {
