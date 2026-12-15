@@ -30,6 +30,10 @@ struct AgreementSection: Identifiable, Sendable {
     var id: String { heading }
 }
 
+enum BookingBlock: Hashable, Sendable {
+    case basics, idCheck
+}
+
 enum Trust {
     static let stepsRequiredCode = "steps_required"
     static let phoneNotVerifiedCode = "phone_not_verified"
@@ -62,6 +66,14 @@ enum Trust {
     static func missingSteps(in error: any Error) -> [String]? {
         guard let error = error as? APIError, error.status == 403, error.code == stepsRequiredCode else { return nil }
         return error.failure?.details(as: StepsRequired.self)?.missing ?? []
+    }
+
+    static func bookingBlock(in error: any Error) -> BookingBlock? {
+        if let error = error as? APIError, error.status == 403, error.code == APIError.verificationRequiredCode {
+            return .idCheck
+        }
+        guard let missing = missingSteps(in: error) else { return nil }
+        return missing == ["id_check"] ? .idCheck : .basics
     }
 
     static func e164(_ typed: String) -> String? {

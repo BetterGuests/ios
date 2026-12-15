@@ -74,6 +74,19 @@ final class TrustTests: XCTestCase {
         XCTAssertNil(Trust.missingSteps(in: APIError.offline))
     }
 
+    func testBookingBlockPicksTheScreenThatCanClearIt() {
+        func block(_ body: String) -> BookingBlock? {
+            Trust.bookingBlock(in: APIError(APIFailure(status: 403, body: Data(body.utf8))))
+        }
+        XCTAssertEqual(block(#"{"error":"e","code":"verification_required","missing":["id_check"]}"#), .idCheck)
+        XCTAssertEqual(block(#"{"error":"e","code":"verification_required"}"#), .idCheck)
+        XCTAssertEqual(block(#"{"error":"e","code":"steps_required","missing":["id_check"]}"#), .idCheck)
+        XCTAssertEqual(block(#"{"error":"e","code":"steps_required","missing":["phone","agreement"]}"#), .basics)
+        XCTAssertEqual(block(#"{"error":"e","code":"steps_required","missing":["agreement","id_check"]}"#), .basics)
+        XCTAssertNil(block(#"{"error":"e","code":"booking_refused"}"#))
+        XCTAssertNil(Trust.bookingBlock(in: APIError.offline))
+    }
+
     func testMobileNumbersBecomeE164LikeTheWebsite() {
         XCTAssertEqual(Trust.e164("618 555 0100"), "+16185550100")
         XCTAssertEqual(Trust.e164("(618) 555-0100"), "+16185550100")
