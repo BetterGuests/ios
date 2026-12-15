@@ -330,24 +330,29 @@ struct ThreadView: View {
     }
 
     private func bubble(_ message: ChatMessage, mine: Bool, tail: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
             if message.hasPhoto { photo(message) }
+            if message.hasPhoto && message.shownText.isEmpty {
+                stamp(message)
+                    .foregroundStyle(BGColor.ink2)
+                    .padding(.horizontal, 4)
+            } else {
+                textBubble(message, mine: mine, tail: tail)
+            }
+        }
+        .opacity(message.delivery == .failed ? 0.8 : 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(mine ? "You" : conversation.counterpartyName): \(message.hasPhoto ? "Photo. " : "")\(message.shownText)"))
+    }
+
+    private func textBubble(_ message: ChatMessage, mine: Bool, tail: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             if !message.shownText.isEmpty {
                 Text(message.shownText)
                     .font(BGFont.sans(15))
             }
-            Group {
-                if message.automatic == true {
-                    Text(message.private == true ? "Automatic · Private stay details" : "Automatic")
-                }
-                switch message.delivery {
-                case .sending: Text("Sending")
-                case .failed: EmptyView()
-                case nil: Text(Dates.clock(message.createdAt))
-                }
-            }
-            .font(BGFont.sans(11))
-            .opacity(mine ? 0.85 : 0.65)
+            stamp(message)
+                .opacity(mine ? 0.85 : 0.65)
         }
         .foregroundStyle(mine ? BGColor.bubbleSentInk : BGColor.ink)
         .padding(.horizontal, 14)
@@ -356,14 +361,25 @@ struct ThreadView: View {
             mine ? BGColor.bubbleSent : BGColor.bubbleReceived,
             in: bubbleShape(mine: mine, tail: tail)
         )
-        .opacity(message.delivery == .failed ? 0.8 : 1)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(mine ? "You" : conversation.counterpartyName): \(message.hasPhoto ? "Photo. " : "")\(message.shownText)"))
+    }
+
+    private func stamp(_ message: ChatMessage) -> some View {
+        Group {
+            if message.automatic == true {
+                Text(message.private == true ? "Automatic · Private stay details" : "Automatic")
+            }
+            switch message.delivery {
+            case .sending: Text("Sending")
+            case .failed: EmptyView()
+            case nil: Text(Dates.clock(message.createdAt))
+            }
+        }
+        .font(BGFont.sans(11))
     }
 
     @ViewBuilder
     private func photo(_ message: ChatMessage) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Group {
             if let data = message.localPhoto, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill()
