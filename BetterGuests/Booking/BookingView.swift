@@ -52,6 +52,7 @@ struct BookingView: View {
     @State private var needsID = false
     @State private var finishedBlocks: Set<BookingBlock> = []
     @State private var resumesRequest = false
+    @State private var blockedWhileReserving = false
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
 
@@ -457,10 +458,7 @@ struct BookingView: View {
                 BGErrorToast.show(APIError.reason(for: error))
                 return
             }
-            switch block {
-            case .basics: needsBasics = true
-            case .idCheck: needsID = true
-            }
+            askToFinish(block, reserving: false)
         }
     }
 
@@ -470,9 +468,17 @@ struct BookingView: View {
     }
 
     private func resumeRequest() {
+        let reserving = blockedWhileReserving
+        blockedWhileReserving = false
         guard resumesRequest else { return }
         resumesRequest = false
-        Task { await sendRequest() }
+        Task {
+            if reserving {
+                await reserve()
+            } else {
+                await sendRequest()
+            }
+        }
     }
 
     private func loadQuote() async {
@@ -513,7 +519,19 @@ struct BookingView: View {
             checkoutPage = CheckoutPage(url: url)
         } catch is CancellationError {
         } catch {
+            if let block = Trust.bookingBlock(in: error), !finishedBlocks.contains(block) {
+                askToFinish(block, reserving: true)
+                return
+            }
             await reserveRefused(CheckoutQuoteProblem(error), for: request)
+        }
+    }
+
+    private func askToFinish(_ block: BookingBlock, reserving: Bool) {
+        blockedWhileReserving = reserving
+        switch block {
+        case .basics: needsBasics = true
+        case .idCheck: needsID = true
         }
     }
 

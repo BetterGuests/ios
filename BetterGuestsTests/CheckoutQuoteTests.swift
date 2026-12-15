@@ -92,17 +92,19 @@ final class CheckoutQuoteTests: XCTestCase {
         XCTAssertNotEqual(request, request.reserving())
     }
 
-    func testRefusalsShowTheServerReasonAndOfferRetryOnlyWhenItCanWork() async {
+    func testOnlyTakenDatesSignInAndOfflineStopReserveAndEverythingElseFallsBackToRequest() async {
         let steps = #"{"code":"steps_required","error":"finish verifying your account before booking: phone, agreement","missing":["phone","agreement"]}"#
         let cases: [(Int, String, CheckoutQuoteProblem)] = [
             (409, #"{"error":"no"}"#, .taken),
             (422, #"{"error":"no"}"#, .closed),
-            (400, #"{"error":"this place needs a longer stay"}"#, .failed(reason: "This place needs a longer stay.", canRetry: false)),
+            (400, #"{"error":"this place needs a longer stay"}"#, .closed),
+            (404, #"{"error":"not found"}"#, .closed),
             (403, steps, .failed(reason: "Finish verifying your account before booking: phone, agreement.", canRetry: false)),
-            (429, #"{"error":"too many price checks, wait a minute"}"#, .failed(reason: "Too many price checks, wait a minute.", canRetry: false)),
+            (429, #"{"error":"too many price checks, wait a minute"}"#, .closed),
             (401, #"{"error":"no"}"#, .failed(reason: "Sign in again, then try once more.", canRetry: false)),
-            (500, #"{"error":"boom"}"#, .failed(reason: "Something went wrong. Try again.", canRetry: true)),
-            (503, "", .failed(reason: "Something went wrong. Try again.", canRetry: true)),
+            (500, #"{"error":"boom"}"#, .closed),
+            (502, #"{"error":"we could not get the price, try again"}"#, .closed),
+            (503, "", .closed),
         ]
         for (status, body, expected) in cases {
             let client = StubServer.client(.init(status: status, body: body))

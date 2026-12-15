@@ -89,10 +89,14 @@ enum CheckoutQuoteProblem: Error, Equatable, Sendable {
 
     init(_ error: any Error) {
         let apiError = error as? APIError
+        if apiError == .offline {
+            self = .failed(reason: APIError.reason(for: error), canRetry: true)
+            return
+        }
         switch apiError?.status {
         case 409: self = .taken
-        case 422: self = .closed
-        default: self = .failed(reason: APIError.reason(for: error), canRetry: Self.retryHelps(apiError))
+        case 401, 403: self = .failed(reason: APIError.reason(for: error), canRetry: false)
+        default: self = .closed
         }
     }
 
@@ -107,13 +111,6 @@ enum CheckoutQuoteProblem: Error, Equatable, Sendable {
     var canRetry: Bool {
         if case .failed(_, let canRetry) = self { return canRetry }
         return false
-    }
-
-    private static func retryHelps(_ error: APIError?) -> Bool {
-        guard let error else { return true }
-        if error == .offline { return true }
-        guard let status = error.failure?.status else { return false }
-        return status >= 500
     }
 }
 
