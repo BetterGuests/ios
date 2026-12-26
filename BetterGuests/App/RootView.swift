@@ -16,8 +16,6 @@ struct RootView: View {
     @State private var profilePhoto: UIImage?
     @State private var realtime = RealtimeClient()
     @State private var notifications = NotificationsModel()
-    @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("bg.theme") private var theme = AppTheme.system.rawValue
     @State private var needsAge = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -31,7 +29,7 @@ struct RootView: View {
                 presentations(listingStack(for: listing), inFront: true)
             }
             .tint(BGColor.ink)
-            .preferredColorScheme(AppTheme(rawValue: theme)?.scheme)
+            .preferredColorScheme(.light)
             .task(id: session.user) { await checkAge() }
             .onOpenURL { url in
                 if let token = IDHandoff.token(from: url) { idClaim = IDClaim(token: token) }
@@ -150,7 +148,7 @@ struct RootView: View {
     @ViewBuilder
     private func tabIcon(_ tab: AppTab) -> some View {
         if tab == .profile, let profilePhoto {
-            Image(uiImage: ProfileTabIcon.image(photo: profilePhoto, selected: selection == tab, scheme: colorScheme))
+            Image(uiImage: ProfileTabIcon.image(photo: profilePhoto, selected: selection == tab))
         } else {
             Image(systemName: tab.symbol)
                 .environment(\.symbolVariants, .none)

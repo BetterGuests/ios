@@ -97,9 +97,9 @@ extension View {
     }
 
     func liftedCard(radius: CGFloat = BGRadius.card) -> some View {
-        background(BGColor.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
-            .shadow(color: .black.opacity(0.1), radius: 16, y: 12)
+        background {
+            BGShadow.raised(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(BGColor.card))
+        }
     }
 }
 

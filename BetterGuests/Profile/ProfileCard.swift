@@ -15,10 +15,9 @@ struct ProfileCard: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 20)
         .background {
-            RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous)
-                .fill(BGColor.card)
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 8)
-                .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
+            BGShadow.raised(
+                RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous).fill(BGColor.card)
+            )
         }
     }
 

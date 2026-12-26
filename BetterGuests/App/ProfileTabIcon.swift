@@ -12,17 +12,16 @@ enum ProfileTabIcon {
         return UIImage(data: data)
     }
 
-    static func image(photo: UIImage, selected: Bool, scheme: ColorScheme) -> UIImage {
+    static func image(photo: UIImage, selected: Bool) -> UIImage {
         let side = photoDiameter + 2 * (ringGap + ringWidth)
         let bounds = CGRect(x: 0, y: 0, width: side, height: side)
         let circle = bounds.insetBy(dx: ringGap + ringWidth, dy: ringGap + ringWidth)
-        let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
 
         return UIGraphicsImageRenderer(size: bounds.size).image { _ in
             if selected {
                 let ring = UIBezierPath(ovalIn: bounds.insetBy(dx: ringWidth / 2, dy: ringWidth / 2))
                 ring.lineWidth = ringWidth
-                UIColor(BGColor.ink).resolvedColor(with: traits).setStroke()
+                UIColor(BGColor.ink).setStroke()
                 ring.stroke()
             }
             UIBezierPath(ovalIn: circle).addClip()

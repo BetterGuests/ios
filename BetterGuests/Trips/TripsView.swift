@@ -174,7 +174,7 @@ struct TripsView: View {
                     .opacity(isOff ? 0.55 : 1)
                     .overlay {
                         RoundedRectangle(cornerRadius: BGRadius.nested, style: .continuous)
-                            .strokeBorder(BGColor.onPrimary, lineWidth: 3)
+                            .strokeBorder(BGColor.card, lineWidth: 3)
                     }
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 6)
                 VStack(alignment: .leading, spacing: 3) {

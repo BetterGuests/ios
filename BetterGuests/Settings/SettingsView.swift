@@ -1,27 +1,12 @@
 import BetterGuestsUI
 import SwiftUI
 
-enum AppTheme: String, CaseIterable, Identifiable {
-    case system, light, dark
-
-    var id: String { rawValue }
-    var label: String { rawValue.capitalized }
-    var scheme: ColorScheme? {
-        switch self {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
-        }
-    }
-}
-
 struct SettingsView: View {
     let user: SessionUser
     let api: MemberAPI
     let signOut: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("bg.theme") private var theme = AppTheme.system.rawValue
     @State private var status: ComplianceStatus?
     @State private var picks = true
     @State private var picksLoaded = false
@@ -67,12 +52,6 @@ struct SettingsView: View {
                     } else {
                         BGRow("Face match consent", value: status == nil ? "…" : "Given")
                     }
-                }
-                group("Appearance") {
-                    Picker("Theme", selection: $theme) {
-                        ForEach(AppTheme.allCases) { Text($0.label).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
                 }
                 group("Session") {
                     BGRow("Log out", action: { dismiss(); signOut() }) {

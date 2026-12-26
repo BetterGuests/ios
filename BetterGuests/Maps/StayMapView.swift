@@ -17,7 +17,6 @@ struct StayMapView: View {
     @State private var isTilted = true
     @State private var visibleCamera: MapCamera?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @FocusState private var isSearching: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -160,8 +159,7 @@ struct StayMapView: View {
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
-            .background(colorScheme == .dark ? Color.white : BGColor.sunken, in: Capsule())
-            .environment(\.colorScheme, .light)
+            .background(BGColor.sunken, in: Capsule())
             if isSearching {
                 BGButton("Cancel", variant: .ghost, size: .md) {
                     isSearching = false
@@ -404,7 +402,6 @@ struct NearbyMapCard: View {
                 .frame(height: 52)
                 .background(BGColor.card, in: Capsule())
                 .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
-                .environment(\.colorScheme, .light)
                 .padding(16)
             }
             .clipShape(RoundedRectangle(cornerRadius: BGRadius.card, style: .continuous))
