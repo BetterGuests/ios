@@ -1,25 +1,6 @@
 import Foundation
 
-private struct BannerTicketRequest: Encodable {
-    let contentType: String
-    let sizeBytes: Int
-}
-
-private struct BannerTicket: Decodable {
-    let uploadUrl: String
-    let bannerKey: String
-}
-
-private struct BannerSave: Encodable {
-    let bannerKey: String
-}
-
-private struct BannerReply: Decodable {
-    let url: String?
-}
-
 enum ProfileImage {
-    static let bannerType = "image/jpeg"
     static let maximumBytes = 5 << 20
 
     static func describe(_ error: any Error) -> String {
@@ -44,34 +25,5 @@ extension MemberAPI {
         return try await client.get(
             "api/v1/users/\(id)", token: await session.token(), fixture: "", as: PublicProfile.self
         )
-    }
-
-    func bannerURL() async throws -> URL? {
-        if isSample { return nil }
-        let reply = try await get("api/v1/profile/banner", fixture: "", as: BannerReply.self)
-        return reply.url.flatMap { $0.isEmpty ? nil : URL(string: $0) }
-    }
-
-    func saveBanner(_ jpeg: Data) async throws -> URL? {
-        try requireSignIn()
-        if isSample { return nil }
-        let ticket: BannerTicket = try await client.send(
-            .post,
-            "api/v1/profile/banner/upload",
-            body: BannerTicketRequest(contentType: ProfileImage.bannerType, sizeBytes: jpeg.count),
-            token: await session.token()
-        )
-        guard let url = URL(string: ticket.uploadUrl) else { throw APIError.unreadableResponse }
-        try await client.upload(jpeg, to: url, contentType: ProfileImage.bannerType)
-        let saved: BannerReply = try await client.send(
-            .put, "api/v1/profile/banner", body: BannerSave(bannerKey: ticket.bannerKey), token: await session.token()
-        )
-        return saved.url.flatMap { URL(string: $0) }
-    }
-
-    func removeBanner() async throws {
-        try requireSignIn()
-        if isSample { return }
-        try await client.send(.delete, "api/v1/profile/banner", token: await session.token())
     }
 }

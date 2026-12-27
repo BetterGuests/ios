@@ -49,7 +49,7 @@ struct CancellationSection: View {
             .modifier(PlainConfirmation(
                 isPresented: $confirms,
                 title: "Cancel this booking?",
-                message: options.warning,
+                message: model.cancelWarning ?? options.warning,
                 confirmLabel: "Cancel booking",
                 cancelLabel: "Keep booking",
                 busyLabel: "Cancelling…",

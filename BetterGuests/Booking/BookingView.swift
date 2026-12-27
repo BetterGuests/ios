@@ -53,6 +53,8 @@ struct BookingView: View {
     @State private var finishedBlocks: Set<BookingBlock> = []
     @State private var resumesRequest = false
     @State private var blockedWhileReserving = false
+    @State private var paid: PaidRequestModel?
+    @State private var confirmsCancel = false
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
 
@@ -78,6 +80,11 @@ struct BookingView: View {
     private var quote: Loadable<Quote> {
         guard let quoteReply, quoteReply.dates == stayDates else { return .loading }
         return quoteReply.quote.map { .ready($0) } ?? .failed
+    }
+
+    private var paysHere: Bool {
+        guard case .ready(let quote) = quote else { return false }
+        return quote.takesPayment
     }
 
     private var tooShort: String? {
@@ -158,7 +165,12 @@ struct BookingView: View {
             await loadCheckoutQuote()
         }
         .onChange(of: checkoutRequest) { _, request in flow.stayChanged(to: request) }
+        .onChange(of: stayDates) { paid = nil }
         .sheet(item: $checkoutPage, onDismiss: { flow.checkoutClosed(for: checkoutRequest) }) { page in
+            SecureCheckoutView(url: page.url)
+                .ignoresSafeArea()
+        }
+        .sheet(item: Binding(get: { paid?.page }, set: { paid?.page = $0 }), onDismiss: checkPayment) { page in
             SecureCheckoutView(url: page.url)
                 .ignoresSafeArea()
         }
@@ -322,18 +334,32 @@ struct BookingView: View {
         .liftedCard(radius: BGRadius.card)
         .sensoryFeedback(trigger: isRequested) { _, requested in requested ? .success : nil }
         .sensoryFeedback(trigger: checkoutPage) { _, page in page == nil ? nil : .selection }
+        .sensoryFeedback(trigger: paid?.booking?.status) { _, status in status == .requested ? .success : nil }
     }
 
     @ViewBuilder
     private var requestContent: some View {
+        if let paid {
+            paidContent(paid)
+        } else {
+            newRequestContent
+        }
+    }
+
+    @ViewBuilder
+    private var newRequestContent: some View {
         cardHeading(isRequested ? "Requested" : "Your request")
-        cardCopy(isRequested
-            ? "\(listing.title) is waiting on your host. Find it in Trips."
-            : "Your host confirms your request, then you pay the host directly.")
         if isRequested {
+            cardCopy("\(listing.title) is waiting on your host. Find it in Trips.")
             BGButton("Back to stay", size: .md, fullWidth: true) { dismiss() }
         } else {
-            BGButton("Request", size: .md, isLoading: isSending, fullWidth: true) {
+            ForEach(PaidPlace.requestCopy(paysHere: paysHere), id: \.self) { cardCopy($0) }
+            BGButton(
+                LocalizedStringKey(PaidPlace.requestLabel(paysHere: paysHere)),
+                size: .md,
+                isLoading: isSending,
+                fullWidth: true
+            ) {
                 if session.user == nil {
                     asksSignIn = true
                 } else {
@@ -342,6 +368,61 @@ struct BookingView: View {
                 }
             }
             .disabled(!isBookable || isSending)
+        }
+    }
+
+    @ViewBuilder
+    private func paidContent(_ model: PaidRequestModel) -> some View {
+        if let booking = model.booking, let card = model.card {
+            cardHeading(card.headline)
+            if !card.note.isEmpty { cardCopy(card.note) }
+            if card.action == .pay {
+                BGButton(
+                    LocalizedStringKey("Continue to pay \(Money.format(cents: booking.totalCents))"),
+                    size: .md,
+                    isLoading: model.isBusy,
+                    fullWidth: true
+                ) {
+                    Task { await model.pay() }
+                }
+            }
+            if card.action == .rebook {
+                BGButton("Try other dates", size: .md, fullWidth: true) {
+                    paid = nil
+                    editor = .dates
+                    Task { await loadAvailability() }
+                }
+            }
+            BGButton("Back to stay", variant: .secondary, size: .md, fullWidth: true) { dismiss() }
+            if card.canWithdraw {
+                BGButton("Cancel request", variant: .danger, size: .md, fullWidth: true) {
+                    Transaction.still { confirmsCancel = true }
+                }
+                .disabled(model.isBusy)
+                .modifier(PlainConfirmation(
+                    isPresented: $confirmsCancel,
+                    title: "Cancel this request?",
+                    message: "Your dates will be released.",
+                    confirmLabel: "Cancel request",
+                    cancelLabel: "Keep request"
+                ) {
+                    Transaction.still { confirmsCancel = false }
+                    Task { await model.withdraw() }
+                })
+            }
+        } else if model.checkFailed {
+            cardHeading("Your request")
+            cardCopy("We could not check your booking. Try again.")
+            BGButton("Check again", size: .md, isLoading: model.isBusy, fullWidth: true) { checkPayment() }
+            BGButton("Back to stay", variant: .secondary, size: .md, fullWidth: true) { dismiss() }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                SkeletonText(width: 130, line: 20)
+                SkeletonText(width: 250, line: 17)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Loading"))
+            BGButton("Back to stay", variant: .secondary, size: .md, fullWidth: true) { dismiss() }
         }
     }
 
@@ -442,24 +523,42 @@ struct BookingView: View {
         guard let dates = stayDates, !isSending else { return }
         isSending = true
         defer { isSending = false }
-        let total: Int? = if case .ready(let quote) = quote { quote.totalCents } else { nil }
-        let request = BookingRequest(
-            listingId: listing.id,
-            startsOn: dates.startsOn,
-            endsOn: dates.endsOn,
-            expectedTotalCents: total
-        )
+        let quoted: Quote? = if case .ready(let quote) = quote { quote } else { nil }
+        let request = BookingRequest(listingId: listing.id, dates: dates, quote: quoted)
+        let takesPayment = request.canTakePayment == true
         do {
-            try await client.requestBooking(request, token: await session.provider.token())
-            isRequested = true
+            let created = try await client.requestBooking(request, token: await session.provider.token())
+            if let created, let link = created.checkoutUrl, !link.isEmpty {
+                await openPayment(bookingID: created.id, link: link)
+            } else {
+                isRequested = true
+            }
         } catch is CancellationError {
         } catch {
+            if let message = PaidPlace.staleQuoteMessage(for: error, paysHere: takesPayment) {
+                await loadQuote()
+                BGErrorToast.show(message)
+                return
+            }
             guard let block = Trust.bookingBlock(in: error), !finishedBlocks.contains(block) else {
                 BGErrorToast.show(APIError.reason(for: error))
                 return
             }
             askToFinish(block, reserving: false)
         }
+    }
+
+    private func openPayment(bookingID: String, link: String) async {
+        let model = PaidRequestModel(bookingID: bookingID, api: MemberAPI(client: client, session: session.provider))
+        let opened = model.open(link)
+        paid = model
+        guard !opened else { return }
+        BGErrorToast.show(StripeCheckout.refusedMessage)
+        await model.check()
+    }
+
+    private func checkPayment() {
+        Task { await paid?.check() }
     }
 
     private func finish(_ block: BookingBlock) {

@@ -21,8 +21,10 @@ struct Quote: Decodable, Equatable, Sendable {
     var discountPercent: Int? = nil
     var discountCents: Int? = nil
     var directCheckout: Bool? = nil
+    var paysHere: Bool? = nil
 
     var isDirectCheckout: Bool { directCheckout == true }
+    var takesPayment: Bool { paysHere == true }
 
     var listedStayCents: Int { stayBeforeDiscountCents ?? stayCents }
 

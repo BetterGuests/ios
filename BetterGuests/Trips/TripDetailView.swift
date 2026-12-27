@@ -61,6 +61,10 @@ struct TripDetailView: View {
             }
         }
         .task { await keepFresh() }
+        .sheet(item: $model.checkoutPage, onDismiss: { Task { await model.refresh() } }) { checkout in
+            SecureCheckoutView(url: checkout.url)
+                .ignoresSafeArea()
+        }
         .task {
             if listing == nil { fetched = try? await model.api.client.listing(id: booking.listingId) }
         }
@@ -105,7 +109,7 @@ struct TripDetailView: View {
                 if urls.count > 1 { PageDots(count: urls.count, current: slide ?? 0) }
             }
             .overlay(alignment: .topLeading) {
-                Text(booking.status.tripLabel)
+                Text(booking.statusLabel)
                     .font(BGFont.sans(14, weight: .semibold))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -140,7 +144,7 @@ struct TripDetailView: View {
     private var trip: some View {
         let card = model.card(now: now)
         return VStack(alignment: .leading, spacing: 24) {
-            if booking.status != .cancelled {
+            if booking.status != .cancelled || booking.isPaidPlace {
                 TripHeader(card: card)
                 TripActionButton(model: model, action: card.action, listing: stayListing, actions: actions)
             }
@@ -183,7 +187,9 @@ struct TripDetailView: View {
                 if let headline = model.cancellation?.cancelledHeadline {
                     Text(headline).font(BGFont.sans(16))
                 }
-                Text(CancellationOptions.policy).font(BGFont.sans(16))
+                if !booking.isPaidPlace {
+                    Text(CancellationOptions.policy).font(BGFont.sans(16))
+                }
                 link("Read more") { page = .terms }
             }
             detail("Price") {

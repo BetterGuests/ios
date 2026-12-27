@@ -11,7 +11,6 @@ struct DeletionBlocker: Decodable, Equatable, Sendable, Identifiable {
         switch reason {
         case "payment_open": "A payment for \(listingTitle) is still open."
         case "refund_failed": "A refund for \(listingTitle) did not go through."
-        case "payout_owed": "You are owed a payout for \(listingTitle)."
         default: "\(listingTitle) needs your attention."
         }
     }

@@ -38,19 +38,6 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(seen.json?["target"], "host")
     }
 
-    func testBannerRemovalUsesDelete() async throws {
-        let api = api(.init(status: 204))
-        try await api.removeBanner()
-        XCTAssertEqual(StubServer.seen.first?.method, "DELETE")
-        XCTAssertEqual(StubServer.seen.first?.url.path, "/api/v1/profile/banner")
-    }
-
-    func testBannerUrlIsNilWhenEmpty() async throws {
-        let api = api(.init(body: #"{"url":""}"#))
-        let url = try await api.bannerURL()
-        XCTAssertNil(url)
-    }
-
     func testCropFrameKeepsTheImageCoveringTheWindow() {
         let frame = CropFrame(image: CGSize(width: 400, height: 200), window: CGSize(width: 100, height: 100))
         XCTAssertEqual(frame.fillScale, 0.5, accuracy: 0.0001)

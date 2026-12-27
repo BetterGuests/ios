@@ -30,12 +30,15 @@ struct CancellationOptions: Decodable, Equatable, Sendable {
 
     var cancelledNotice: String { "Booking cancelled." }
 
+    static let paidWarning = "The host is told right away."
+
     static let policy = "Cancelling a confirmed booking is between you and the host. Any refund of money you paid the host is theirs to give."
 
     var cancelledHeadline: String? {
         guard let cancellation else { return nil }
         switch cancellation.cancelledBy {
         case "expired": return "The request ran out of time"
+        case "payment_failed": return "The payment did not go through"
         case "team": return "Better Guests cancelled this stay"
         case "host": return "The host cancelled"
         default: return "The guest cancelled"

@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class TripModel {
     enum Busy: Equatable {
-        case checkingIn, withdrawing
+        case checkingIn, withdrawing, paying
     }
 
     private(set) var booking: Booking
@@ -19,6 +19,7 @@ final class TripModel {
     private(set) var busy: Busy?
     private(set) var isCancelling = false
     var notice: String?
+    var checkoutPage: CheckoutPage?
 
     @ObservationIgnored let api: MemberAPI
 
@@ -29,7 +30,11 @@ final class TripModel {
         self.api = api
     }
 
-    var isAwaitingAnswer: Bool { booking.status == .requested }
+    var isAwaitingAnswer: Bool { booking.isOpenRequest }
+    var cancelWarning: String? {
+        guard let cancellation else { return nil }
+        return booking.isPaidPlace && cancellation.isGuest ? CancellationOptions.paidWarning : cancellation.warning
+    }
     var isCalledOff: Bool { booking.status == .declined || booking.status == .cancelled }
 
     func card(now: Date = .now) -> TripCardModel {
@@ -89,6 +94,21 @@ final class TripModel {
     func retryCancellation() async {
         cancellationFailed = false
         await loadCancellation()
+    }
+
+    func pay() async {
+        guard busy == nil else { return }
+        busy = .paying
+        defer { busy = nil }
+        do {
+            let link = try await api.continueCheckout(bookingID: booking.id)
+            checkoutPage = StripeCheckout.page(link)
+            if checkoutPage == nil { BGErrorToast.show(StripeCheckout.refusedMessage) }
+        } catch is CancellationError {
+        } catch {
+            BGErrorToast.show(APIError.reason(for: error))
+            await refresh()
+        }
     }
 
     func checkIn() async {

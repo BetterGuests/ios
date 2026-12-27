@@ -1,7 +1,7 @@
 import Foundation
 
 enum TripAction: Equatable {
-    case none, checkIn, checkout, review, seeReviews, rebook
+    case none, pay, checkIn, checkout, review, seeReviews, rebook
 }
 
 struct TripStep: Identifiable, Equatable {
@@ -64,7 +64,7 @@ struct TripCardModel {
         headline = next.headline
         note = next.note
         action = next.action
-        canWithdraw = booking.isGuest && booking.status == .requested
+        canWithdraw = booking.isGuest && booking.isOpenRequest
         steps = moments.steps()
     }
 }
@@ -105,8 +105,54 @@ private struct Moments {
     }
 
     func guestNext() -> Next {
+        paymentNext() ?? withPayment(bookingNext())
+    }
+
+    private func paymentNext() -> Next? {
+        let host = booking.host
+        switch booking.payment {
+        case .finishPaying:
+            return Next(
+                "Finish paying",
+                "Your dates are held for 30 minutes. Your card is charged only if \(host) accepts.",
+                .pay
+            )
+        case .cardHeld:
+            return Next(
+                "Waiting for \(host)",
+                "\(host) has 12 hours to answer, or until check-in if sooner. Your card is held, not charged."
+            )
+        case .charging:
+            return Next("\(host) accepted", "We are charging your card now.")
+        case .failed:
+            return Next("Your payment did not go through", "You were not charged, and this booking is off.", .rebook)
+        case .notFinished:
+            return Next("Payment not finished", "You were not charged. The dates are open again.", .rebook)
+        case .paid, .releasingHold, .holdReleased, .refundDue, .unknown, nil:
+            return nil
+        }
+    }
+
+    private func withPayment(_ next: Next) -> Next {
+        let added: String?
+        switch booking.payment {
+        case .paid: added = booking.status == .confirmed && next.action == .none ? "Paid." : nil
+        case .releasingHold: added = "You are not charged. We are releasing the hold on your card."
+        case .holdReleased:
+            added = "You are not charged. We released the hold. Your bank can take a few days to show it."
+        case .refundDue: added = "Your card was charged after the booking ended. You get all of it back."
+        default: added = nil
+        }
+        guard let added else { return next }
+        let note = [added, next.note].filter { !$0.isEmpty }.joined(separator: " ")
+        return Next(next.headline, note, next.action)
+    }
+
+    private func bookingNext() -> Next {
         let host = booking.host
         switch booking.status {
+        case .awaitingPayment:
+            return Next("Finish paying", "", .pay)
         case .requested:
             return Next("Waiting for \(host)", "Answer due in 12 hours, or by check-in if sooner.")
         case .declined:
@@ -150,15 +196,18 @@ private struct Moments {
     func hostNext() -> Next {
         let guest = booking.guest
         switch booking.status {
-        case .requested:
+        case .awaitingPayment, .requested:
             return Next("\(guest) wants to stay", "Answer within 12 hours, or by check-in if sooner.")
         case .declined:
             return Next("Request denied", "Dates are open again.")
         case .cancelled:
-            return Next("Booking cancelled")
+            return Next("Booking cancelled", booking.payment == .failed ? "\(guest)’s payment did not go through." : "")
         case .completed:
             return stay.map(hostStayNext) ?? reviewNext()
         case .confirmed:
+            if booking.payment == .charging {
+                return Next("Payment pending", "We are charging \(guest)’s card. We will tell you when it is paid.")
+            }
             return stay.map(hostStayNext) ?? Next("Booked")
         }
     }
@@ -182,6 +231,7 @@ private struct Moments {
     }
 
     private var currentStep: Int {
+        if booking.status == .awaitingPayment { return 0 }
         if booking.status == .requested { return 1 }
         switch stay?.phase ?? (booking.status == .completed ? "completed" : "upcoming") {
         case "completed": return reviews?.mine != nil ? Self.stepCount : Self.reviewStep
@@ -199,13 +249,15 @@ private struct Moments {
     func steps() -> [TripStep] {
         if booking.status == .declined || booking.status == .cancelled { return [] }
         let current = currentStep
-        let isWaiting = booking.status == .requested
+        let isPaying = booking.status == .awaitingPayment
+        let isWaiting = booking.isOpenRequest
+        let asked = booking.isGuest ? "Request sent" : "Request received"
         func moment(_ iso: String?, _ day: String) -> String {
             guard let stay, let iso else { return Dates.day(day) }
             return at(iso, stay)
         }
         let rows: [(String, String, String)] = [
-            ("request", booking.isGuest ? "Request sent" : "Request received", ""),
+            ("request", isPaying ? "Finish paying" : asked, ""),
             ("approval", approvalLabel(approved: !isWaiting), ""),
             ("check_in", "Check-in", moment(stay?.checkInAt, booking.startsOn)),
             ("check_out", "Checkout", moment(stay?.checkOutAt, booking.endsOn)),

@@ -185,7 +185,7 @@ struct TripsView: View {
                         if isOff {
                             Circle().fill(BGColor.error).frame(width: 8, height: 8)
                         }
-                        Text(trip.status.tripLabel)
+                        Text(trip.statusLabel)
                     }
                     .font(BGFont.sans(13, weight: .medium))
                     .padding(.horizontal, 10)

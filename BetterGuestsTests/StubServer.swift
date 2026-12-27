@@ -19,9 +19,11 @@ final class StubServer: URLProtocol, @unchecked Sendable {
 
     nonisolated(unsafe) static var reply = Reply()
     nonisolated(unsafe) static var seen: [Seen] = []
+    nonisolated(unsafe) static var later: [Reply] = []
 
-    static func client(_ reply: Reply) -> APIClient {
+    static func client(_ reply: Reply, then later: [Reply] = []) -> APIClient {
         self.reply = reply
+        self.later = later
         seen = []
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubServer.self]
@@ -42,13 +44,15 @@ final class StubServer: URLProtocol, @unchecked Sendable {
             headers: request.allHTTPHeaderFields ?? [:],
             body: request.httpBody ?? request.httpBodyStream.map(Self.drain) ?? Data()
         ))
-        if let failure = Self.reply.failure {
+        let reply = Self.reply
+        if !Self.later.isEmpty { Self.reply = Self.later.removeFirst() }
+        if let failure = reply.failure {
             client?.urlProtocol(self, didFailWithError: URLError(failure))
             return
         }
-        let response = HTTPURLResponse(url: url, statusCode: Self.reply.status, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.reply.body.utf8))
+        client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 

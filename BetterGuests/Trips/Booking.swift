@@ -4,7 +4,24 @@ struct BookingList: Decodable {
     let bookings: [Booking]
 }
 
+enum PaymentState: String, Decodable {
+    case finishPaying = "finish_paying"
+    case cardHeld = "card_held"
+    case charging, paid, failed
+    case releasingHold = "releasing_hold"
+    case holdReleased = "hold_released"
+    case notFinished = "not_finished"
+    case refundDue = "refund_due"
+    case unknown
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = PaymentState(rawValue: value) ?? .unknown
+    }
+}
+
 enum BookingStatus: String, Decodable {
+    case awaitingPayment = "awaiting_payment"
     case requested, declined, confirmed, cancelled, completed
 
     init(from decoder: Decoder) throws {
@@ -14,6 +31,7 @@ enum BookingStatus: String, Decodable {
 
     var tripLabel: String {
         switch self {
+        case .awaitingPayment: "Finish paying"
         case .requested: "Waiting for the host"
         case .confirmed: "Confirmed"
         case .completed: "Finished"
@@ -44,7 +62,13 @@ struct Booking: Decodable, Identifiable, Hashable {
     var discountCents: Int? = nil
     var stayBeforeDiscountCents: Int? = nil
     var guestTier: String? = nil
+    var payment: PaymentState? = nil
 
+    var isPaidPlace: Bool { payment != nil }
+    var isOpenRequest: Bool { [.awaitingPayment, .requested].contains(status) }
+    var statusLabel: String {
+        status == .confirmed && payment == .charging ? "Payment pending" : status.tripLabel
+    }
     var discount: GuestDiscount? {
         GuestDiscount(tier: guestTier, percent: discountPercent, cents: discountCents)
     }
@@ -61,7 +85,7 @@ struct Booking: Decodable, Identifiable, Hashable {
         [listingCity, listingRegion].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
     var dateRange: String { "\(Dates.day(startsOn)) to \(Dates.day(endsOn))" }
-    var isOpen: Bool { [.requested, .confirmed].contains(status) }
+    var isOpen: Bool { isOpenRequest || status == .confirmed }
     var showsStaySheet: Bool { isGuest && [.confirmed, .completed].contains(status) }
 }
 

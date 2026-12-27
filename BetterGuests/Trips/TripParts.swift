@@ -29,6 +29,16 @@ struct TripActionButton: View {
         switch action {
         case .none:
             EmptyView()
+        case .pay:
+            BGButton(
+                LocalizedStringKey("Continue to pay \(Money.format(cents: booking.totalCents))"),
+                variant: .accent,
+                size: .md,
+                isLoading: model.busy == .paying,
+                fullWidth: true
+            ) {
+                Task { await model.pay() }
+            }
         case .checkIn:
             BGButton("Check in", variant: .accent, size: .md, isLoading: model.busy == .checkingIn, fullWidth: true) {
                 Task { await model.checkIn() }
